@@ -126,6 +126,154 @@ export class AuthService {
     return { accessToken };
   }
 
+  public static registerWithPassword(params: {
+    name: string;
+    email: string;
+    phone?: string;
+    password: string;
+    role: UserRole;
+  }): AuthTokens {
+    const cleanEmail = params.email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      throw new Error('Valid email address is required');
+    }
+    if (!params.password || params.password.length < 6) {
+      throw new Error('Password must be at least 6 characters');
+    }
+
+    for (const existing of db.users.values()) {
+      if (existing.email.toLowerCase() === cleanEmail) {
+        throw new Error('An account with this email already exists');
+      }
+    }
+
+    const assignedRole: UserRole = params.role === 'PROVIDER' ? 'PROVIDER' : 'REQUESTER';
+    const user: User = {
+      id: `user-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      role: assignedRole,
+      name: params.name.trim() || cleanEmail.split('@')[0],
+      phone: params.phone?.trim() || '+15550000000',
+      email: cleanEmail,
+      passwordHash: this.hash(params.password),
+      locale: 'en',
+      createdAt: new Date().toISOString(),
+    };
+    db.users.set(user.id, user);
+    db.logAudit('USER_REGISTERED', 'USER', user.id, user.id, { email: cleanEmail, role: assignedRole });
+
+    const accessToken = this.signToken(
+      { sub: user.id, role: user.role, email: user.email, phone: user.phone },
+      this.ACCESS_TOKEN_EXPIRY_SEC,
+      this.JWT_SECRET
+    );
+    const refreshToken = this.signToken(
+      { sub: user.id, role: user.role },
+      this.REFRESH_TOKEN_EXPIRY_SEC,
+      this.JWT_REFRESH_SECRET
+    );
+
+    const { passwordHash: _ph, ...safeUser } = user;
+    return { accessToken, refreshToken, user: safeUser as User };
+  }
+
+  public static loginWithPassword(params: { email: string; password: string }): AuthTokens {
+    const cleanEmail = params.email.trim().toLowerCase();
+    let found: User | undefined;
+    for (const u of db.users.values()) {
+      if (u.email.toLowerCase() === cleanEmail || u.phone === cleanEmail) {
+        found = u;
+        break;
+      }
+    }
+    if (!found || !found.passwordHash) {
+      throw new Error('Invalid email or password');
+    }
+
+    if (this.hash(params.password) !== found.passwordHash) {
+      throw new Error('Invalid email or password');
+    }
+
+    const accessToken = this.signToken(
+      { sub: found.id, role: found.role, email: found.email, phone: found.phone },
+      this.ACCESS_TOKEN_EXPIRY_SEC,
+      this.JWT_SECRET
+    );
+    const refreshToken = this.signToken(
+      { sub: found.id, role: found.role },
+      this.REFRESH_TOKEN_EXPIRY_SEC,
+      this.JWT_REFRESH_SECRET
+    );
+
+    const { passwordHash: _ph, ...safeUser } = found;
+    return { accessToken, refreshToken, user: safeUser as User };
+  }
+
+  public static requestPasswordReset(destination: string): {
+    destination: string;
+    expiresAt: Date;
+    mockCode?: string;
+  } {
+    const cleanDest = destination.trim().toLowerCase();
+    let found: User | undefined;
+    for (const u of db.users.values()) {
+      if (u.email.toLowerCase() === cleanDest || u.phone === cleanDest) {
+        found = u;
+        break;
+      }
+    }
+    if (!found) {
+      throw new Error('No account found with that email or phone');
+    }
+    return this.sendOtp(`reset:${cleanDest}`);
+  }
+
+  public static resetPassword(params: {
+    destination: string;
+    code: string;
+    newPassword: string;
+  }): { reset: boolean } {
+    const cleanDest = params.destination.trim().toLowerCase();
+    if (!params.newPassword || params.newPassword.length < 6) {
+      throw new Error('New password must be at least 6 characters');
+    }
+
+    const key = `reset:${cleanDest}`;
+    const record = db.otpRecords.get(key);
+    if (!record) {
+      throw new Error('No password reset request found. Please request a new code.');
+    }
+    if (new Date() > record.expiresAt) {
+      db.otpRecords.delete(key);
+      throw new Error('Reset code has expired');
+    }
+    if (record.attempts >= 5) {
+      db.otpRecords.delete(key);
+      throw new Error('Too many failed attempts. Please request a new reset code.');
+    }
+    if (this.hash(params.code.trim()) !== record.hashedCode) {
+      record.attempts += 1;
+      throw new Error('Invalid reset code');
+    }
+
+    db.otpRecords.delete(key);
+
+    let found: User | undefined;
+    for (const u of db.users.values()) {
+      if (u.email.toLowerCase() === cleanDest || u.phone === cleanDest) {
+        found = u;
+        break;
+      }
+    }
+    if (!found) {
+      throw new Error('Account not found');
+    }
+
+    found.passwordHash = this.hash(params.newPassword);
+    db.users.set(found.id, found);
+    db.logAudit('PASSWORD_RESET', 'USER', found.id, found.id, { destination: cleanDest });
+    return { reset: true };
+  }
+
   public static sanitizeContactDetails(
     user: Partial<User>,
     isAuthorizedToViewContact: boolean

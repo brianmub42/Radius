@@ -12,6 +12,7 @@ const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 interface WsClient {
   id: string;
   userId?: string;
+  role?: string;
   socket: net.Socket;
   rooms: Set<string>;
 }
@@ -43,6 +44,27 @@ export class LiveWebSocketServer {
           }
         }
       });
+
+      // Broadcast real-time service requests and new bookings to all connected Service Providers
+      SocketHub.on('job:new_request', (payload: any) => {
+        for (const client of this.clients.values()) {
+          if (client.role === 'PROVIDER' || client.role === 'ADMIN') {
+            this.sendJson(client.socket, { event: 'job:new_request', ...payload });
+          }
+        }
+      });
+
+      SocketHub.on('booking:new', (payload: any) => {
+        for (const client of this.clients.values()) {
+          if (
+            client.role === 'PROVIDER' ||
+            client.role === 'ADMIN' ||
+            (payload.providerUserId && client.userId === payload.providerUserId)
+          ) {
+            this.sendJson(client.socket, { event: 'booking:new', ...payload });
+          }
+        }
+      });
     }
 
     server.on('upgrade', (req, socket: net.Socket) => {
@@ -61,9 +83,12 @@ export class LiveWebSocketServer {
           : undefined);
 
       let userId: string | undefined;
+      let role: string | undefined = parsedUrl.searchParams.get('role') || undefined;
       if (token) {
         try {
-          userId = AuthService.verifyToken(token).sub;
+          const decoded = AuthService.verifyToken(token);
+          userId = decoded.sub;
+          role = decoded.role;
         } catch {
           // Allow handshake; room operations verify identity
         }
@@ -85,7 +110,7 @@ export class LiveWebSocketServer {
       socket.write(responseHeaders);
 
       const clientId = `ws-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-      const client: WsClient = { id: clientId, userId, socket, rooms: new Set() };
+      const client: WsClient = { id: clientId, userId, role, socket, rooms: new Set() };
       this.clients.set(clientId, client);
       SocketHub.connectClient(clientId, userId);
 
@@ -93,6 +118,7 @@ export class LiveWebSocketServer {
         event: 'connected',
         clientId,
         userId: userId || null,
+        role: role || null,
         timestamp: new Date().toISOString(),
       });
 

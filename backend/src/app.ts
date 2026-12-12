@@ -179,6 +179,55 @@ export class RadiusApp {
         return this.sendJson(res, 200, tokens);
       }
 
+      if (pathname === '/api/v1/auth/register' && method === 'POST') {
+        const body = await this.parseJsonBody(req);
+        if (!body.email || !body.password) {
+          return this.sendJson(res, 400, { error: 'email and password are required' });
+        }
+        const tokens = AuthService.registerWithPassword({
+          name: body.name || '',
+          email: body.email,
+          phone: body.phone,
+          password: body.password,
+          role: body.role || 'REQUESTER',
+        });
+        return this.sendJson(res, 201, tokens, true);
+      }
+
+      if (pathname === '/api/v1/auth/login' && method === 'POST') {
+        const body = await this.parseJsonBody(req);
+        if (!body.email || !body.password) {
+          return this.sendJson(res, 400, { error: 'email and password are required' });
+        }
+        const tokens = AuthService.loginWithPassword({
+          email: body.email,
+          password: body.password,
+        });
+        return this.sendJson(res, 200, tokens);
+      }
+
+      if (pathname === '/api/v1/auth/forgot-password' && method === 'POST') {
+        const body = await this.parseJsonBody(req);
+        if (!body.destination) {
+          return this.sendJson(res, 400, { error: 'email or phone destination is required' });
+        }
+        const result = AuthService.requestPasswordReset(body.destination);
+        return this.sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/v1/auth/reset-password' && method === 'POST') {
+        const body = await this.parseJsonBody(req);
+        if (!body.destination || !body.code || !body.newPassword) {
+          return this.sendJson(res, 400, { error: 'destination, code, and newPassword are required' });
+        }
+        const result = AuthService.resetPassword({
+          destination: body.destination,
+          code: body.code,
+          newPassword: body.newPassword,
+        });
+        return this.sendJson(res, 200, result, true);
+      }
+
       if (pathname === '/api/v1/auth/refresh' && method === 'POST') {
         const body = await this.parseJsonBody(req);
         if (!body.refreshToken) {
@@ -388,7 +437,18 @@ export class RadiusApp {
           }
         }
 
-        return this.sendJson(res, 201, { job });
+        // Real-time WebSocket broadcast to all connected Service Providers
+        SocketHub.broadcastToProviders('job:new_request', {
+          jobRequestId: job.id,
+          categoryId: job.categoryId,
+          categoryName: category?.name || job.categoryId,
+          description: job.description,
+          isUrgent,
+          approxZone: `~${Math.round(job.location.latitude * 100) / 100}, ${Math.round(job.location.longitude * 100) / 100}`,
+          matchedProvidersCount: providersInRadius.length,
+        });
+
+        return this.sendJson(res, 201, { job, jobRequest: job }, true);
       }
 
       if (pathname === '/api/v1/quotes' && method === 'POST') {
@@ -479,7 +539,19 @@ export class RadiusApp {
           isUrgentEligible: body.isUrgentEligible,
         });
 
-        return this.sendJson(res, 201, { booking, payment });
+        const providerProfile = db.providerProfiles.get(booking.providerId);
+        const requesterUser = db.users.get(booking.requesterId);
+        SocketHub.broadcastToProviders('booking:new', {
+          bookingId: booking.id,
+          providerId: booking.providerId,
+          providerUserId: providerProfile?.userId,
+          requesterName: requesterUser?.name || 'Customer',
+          agreedAmount: booking.agreedAmount,
+          currency: booking.currency,
+          status: booking.status,
+        });
+
+        return this.sendJson(res, 201, { booking, payment }, true);
       }
 
       if (pathname === '/api/v1/bookings' && method === 'GET') {

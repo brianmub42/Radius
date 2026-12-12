@@ -93,6 +93,13 @@ export class SocketHub {
     });
   }
 
+  public static broadcastToProviders(event: 'job:new_request' | 'booking:new', payload: any): void {
+    this.dispatch(event, {
+      ...payload,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   public static getMissedMessages(
     bookingId: string,
     lastKnownMessageId?: string

@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   TextInput,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect } from 'expo-router';
 import { useTranslation } from '../src/i18n';
 import { useLocation } from '../src/context/LocationContext';
 import { useAuth } from '../src/context/AuthContext';
@@ -40,8 +40,12 @@ const CATEGORIES = [
 export default function HomeScreen() {
   const { t } = useTranslation();
   const { searchRadiusKm, setSearchRadiusKm, manualLocationName } = useLocation();
-  const { activeRole, switchRole } = useAuth();
+  const { activeRole, switchRole, isAuthenticated, liveAlerts } = useAuth();
   const router = useRouter();
+
+  if (!isAuthenticated) {
+    return <Redirect href="/auth/login" />;
+  }
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
@@ -166,8 +170,24 @@ export default function HomeScreen() {
         <RoleSwitcherBar />
         <Text style={styles.proTitle}>Service Provider Workspace</Text>
         <Text style={styles.proSubtitle}>
-          Manage your profile, licenses, incoming bookings, quotes, and payouts.
+          🟢 Live Dispatch Active — you will receive real-time alerts as customers request services nearby.
         </Text>
+
+        {liveAlerts.length > 0 && (
+          <View style={styles.liveAlertsCard}>
+            <Text style={styles.liveAlertsHeader}>🔔 Live Incoming Requests ({liveAlerts.length})</Text>
+            {liveAlerts.slice(0, 3).map((alert) => (
+              <TouchableOpacity
+                key={alert.id}
+                style={styles.liveAlertRow}
+                onPress={() => router.push('/provider/inbox')}
+              >
+                <Text style={styles.liveAlertTitle}>{alert.title}</Text>
+                <Text style={styles.liveAlertBody}>{alert.body}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         <TouchableOpacity
           style={styles.proCard}
@@ -401,6 +421,38 @@ const styles = StyleSheet.create({
   },
   roleTabTextActive: {
     color: '#ffffff',
+  },
+  liveAlertsCard: {
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#38bdf8',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  liveAlertsHeader: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0369a1',
+    marginBottom: 8,
+  },
+  liveAlertRow: {
+    backgroundColor: '#ffffff',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#bae6fd',
+  },
+  liveAlertTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  liveAlertBody: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 2,
   },
   locationBar: {
     backgroundColor: '#ffffff',

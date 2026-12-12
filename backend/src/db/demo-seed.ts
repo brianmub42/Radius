@@ -11,6 +11,7 @@ import { db } from './in-memory-db.ts';
 import { PromotionsService } from '../modules/promotions/promotions.service.ts';
 import { BusinessService } from '../modules/business/business.service.ts';
 import { InsuranceService } from '../modules/insurance/insurance.service.ts';
+import { AuthService } from '../modules/auth/auth.service.ts';
 
 /**
  * Populates realistic staging/demo data on server boot when the store is empty.
@@ -107,7 +108,8 @@ export function seedDemoData(): void {
     },
   ];
 
-  for (const u of users) db.users.set(u.id, u);
+  const defaultPasswordHash = AuthService.hash('Radius2026!');
+  for (const u of users) db.users.set(u.id, { ...u, passwordHash: defaultPasswordHash });
 
   // 2. Provider Profiles (4 Verified + 2 Pending for Admin Queue)
   const providers: ProviderProfile[] = [
