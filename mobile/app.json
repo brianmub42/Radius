@@ -24,19 +24,33 @@
         "backgroundColor": "#0284c7"
       },
       "package": "app.radius.mobile",
+      "versionCode": 1,
       "permissions": [
+        "INTERNET",
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
       ]
     },
     "plugins": [
+      "expo-router",
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "Radius uses your location to discover verified service professionals near you within your custom search radius."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
     ],
+    "extra": {
+      "apiUrl": "http://212.90.121.97:8088"
+    },
     "scheme": "radius"
   }
 }
