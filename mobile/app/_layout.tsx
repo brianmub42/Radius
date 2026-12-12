@@ -100,6 +100,18 @@ function RootNavigation() {
             title: t('proEarningsTitle'),
           }}
         />
+        <Stack.Screen
+          name="subscription/index"
+          options={{
+            title: 'Radius Plus & Pro Plans',
+          }}
+        />
+        <Stack.Screen
+          name="job/[id]/quotes"
+          options={{
+            title: 'Compare Quotes',
+          }}
+        />
       </Stack>
     </>
   );

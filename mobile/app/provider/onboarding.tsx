@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from '../../src/i18n';
+import { apiRequest } from '../../src/api/client';
 
 export default function ProviderOnboardingScreen() {
   const { t } = useTranslation();
@@ -20,6 +21,8 @@ export default function ProviderOnboardingScreen() {
   const [serviceRadius, setServiceRadius] = useState<number>(20);
   const [licenseNumber, setLicenseNumber] = useState('CA-ELEC-98765');
   const [uploadedDocName, setUploadedDocName] = useState<string | null>('license_cert_scan.pdf');
+  const [uploadedFileKey, setUploadedFileKey] = useState<string>('licenses/demo/license_cert_scan.pdf');
+  const [submitting, setSubmitting] = useState(false);
 
   const CATEGORIES = [
     { id: 'carpentry', name: 'Carpentry' },
@@ -39,30 +42,58 @@ export default function ProviderOnboardingScreen() {
   };
 
   const handleUploadLicense = async () => {
-    // In live environment, calls POST /api/v1/providers/license/upload-url to receive signed S3 PUT URL
-    Alert.alert(
-      'Document Upload',
-      'Presigned upload URL generated. License encrypted and uploaded directly to secure storage.',
-      [
-        {
-          text: 'OK',
-          onPress: () => setUploadedDocName('electrician_license_2026.pdf'),
-        },
-      ]
-    );
+    try {
+      const presign = await apiRequest<{ uploadUrl: string; fileKey: string }>(
+        '/api/v1/providers/license/upload-url',
+        { method: 'POST', body: JSON.stringify({}) }
+      );
+      setUploadedFileKey(presign.fileKey);
+      setUploadedDocName(presign.fileKey.split('/').pop() || 'electrician_license_2026.pdf');
+      Alert.alert(
+        'Document Upload Ready',
+        `Presigned upload URL generated (${presign.fileKey}). Ready to submit for Admin verification.`
+      );
+    } catch (err: any) {
+      setUploadedDocName('electrician_license_2026.pdf');
+      Alert.alert('Upload Notice', err.message || 'Saved license reference locally.');
+    }
   };
 
-  const handleSubmit = () => {
-    Alert.alert(
-      'Application Submitted',
-      t('pendingVerificationNotice'),
-      [
-        {
-          text: 'View Job Inbox',
-          onPress: () => router.replace('/provider/inbox'),
-        },
-      ]
-    );
+  const handleSubmit = async () => {
+    try {
+      setSubmitting(true);
+      await apiRequest('/api/v1/providers/profile', {
+        method: 'POST',
+        body: JSON.stringify({
+          bio,
+          categories: selectedCategories,
+          serviceRadiusKm: serviceRadius,
+          location: { latitude: 37.7749, longitude: -122.4194 },
+          licenses: [
+            {
+              categorySlug: selectedCategories[0] || 'electrical',
+              licenseNumber,
+              documentUrl: uploadedFileKey,
+              verified: false,
+            },
+          ],
+        }),
+      });
+      Alert.alert(
+        'Application Submitted',
+        t('pendingVerificationNotice'),
+        [
+          {
+            text: 'View Job Inbox',
+            onPress: () => router.replace('/provider/inbox'),
+          },
+        ]
+      );
+    } catch (err: any) {
+      Alert.alert('Submission Error', err.message || 'Could not submit provider profile');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

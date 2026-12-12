@@ -40,7 +40,7 @@ const CATEGORIES = [
 export default function HomeScreen() {
   const { t } = useTranslation();
   const { searchRadiusKm, setSearchRadiusKm, manualLocationName } = useLocation();
-  const { activeRole } = useAuth();
+  const { activeRole, switchRole } = useAuth();
   const router = useRouter();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -139,21 +139,43 @@ export default function HomeScreen() {
     return true;
   });
 
+  const RoleSwitcherBar = () => (
+    <View style={styles.roleSwitcherBar}>
+      <TouchableOpacity
+        style={[styles.roleTab, activeRole === 'REQUESTER' && styles.roleTabActive]}
+        onPress={() => activeRole !== 'REQUESTER' && switchRole()}
+      >
+        <Text style={[styles.roleTabText, activeRole === 'REQUESTER' && styles.roleTabTextActive]}>
+          🔍 Find a Service
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.roleTab, activeRole === 'PROVIDER' && styles.roleTabActive]}
+        onPress={() => activeRole !== 'PROVIDER' && switchRole()}
+      >
+        <Text style={[styles.roleTabText, activeRole === 'PROVIDER' && styles.roleTabTextActive]}>
+          🛠️ Service Provider
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   if (activeRole === 'PROVIDER') {
     return (
-      <View style={styles.proModeContainer}>
-        <Text style={styles.proTitle}>Provider Workspace</Text>
+      <ScrollView style={styles.proModeContainer}>
+        <RoleSwitcherBar />
+        <Text style={styles.proTitle}>Service Provider Workspace</Text>
         <Text style={styles.proSubtitle}>
-          Manage your service offerings, licenses, and incoming jobs.
+          Manage your profile, licenses, incoming bookings, quotes, and payouts.
         </Text>
 
         <TouchableOpacity
           style={styles.proCard}
           onPress={() => router.push('/provider/onboarding')}
         >
-          <Text style={styles.proCardTitle}>Profile & License Verification</Text>
+          <Text style={styles.proCardTitle}>Profile &amp; License Verification</Text>
           <Text style={styles.proCardDesc}>
-            Upload license documentation, set working hours and your service radius.
+            Upload trade licenses via signed URL, set service radius, and submit for Admin approval.
           </Text>
         </TouchableOpacity>
 
@@ -161,9 +183,9 @@ export default function HomeScreen() {
           style={styles.proCard}
           onPress={() => router.push('/provider/inbox')}
         >
-          <Text style={styles.proCardTitle}>Job Inbox & Live Requests</Text>
+          <Text style={styles.proCardTitle}>Job Inbox &amp; Live Bookings</Text>
           <Text style={styles.proCardDesc}>
-            Accept instant bookings and mark milestones for payment release.
+            View confirmed jobs, chat with customers, start work, and mark jobs complete for payout.
           </Text>
         </TouchableOpacity>
 
@@ -171,17 +193,28 @@ export default function HomeScreen() {
           style={styles.proCard}
           onPress={() => router.push('/provider/earnings')}
         >
-          <Text style={styles.proCardTitle}>Earnings & Escrow Payouts</Text>
+          <Text style={styles.proCardTitle}>Earnings &amp; Escrow Payouts</Text>
           <Text style={styles.proCardDesc}>
-            Track payouts, net revenue, and 12% commission breakdowns.
+            Track gross bookings, net Stripe payouts, and 12% / 8% Pro Plus commission breakdowns.
           </Text>
         </TouchableOpacity>
-      </View>
+
+        <TouchableOpacity
+          style={styles.proCard}
+          onPress={() => router.push('/subscription')}
+        >
+          <Text style={styles.proCardTitle}>Pro Plus &amp; Featured Placement</Text>
+          <Text style={styles.proCardDesc}>
+            Upgrade to 8% commission, top radius placement, and manage promoted visibility.
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
     );
   }
 
   return (
     <ScrollView style={styles.container}>
+      <RoleSwitcherBar />
       {/* Location Bar & Radius Selector */}
       <View style={styles.locationBar}>
         <View style={styles.locationHeader}>
@@ -342,6 +375,32 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
+  },
+  roleSwitcherBar: {
+    flexDirection: 'row',
+    backgroundColor: '#e2e8f0',
+    borderRadius: 10,
+    padding: 4,
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  roleTab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  roleTabActive: {
+    backgroundColor: '#0284c7',
+  },
+  roleTabText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  roleTabTextActive: {
+    color: '#ffffff',
   },
   locationBar: {
     backgroundColor: '#ffffff',

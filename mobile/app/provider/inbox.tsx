@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from '../../src/i18n';
+import { apiRequest } from '../../src/api/client';
 
 interface JobItem {
   id: string;
@@ -48,7 +49,39 @@ export default function ProviderInboxScreen() {
     },
   ]);
 
-  const handleUpdateStatus = (jobId: string, nextStatus: 'IN_PROGRESS' | 'COMPLETED') => {
+  useEffect(() => {
+    apiRequest<{ bookings: any[] }>('/api/v1/bookings')
+      .then((res) => {
+        if (Array.isArray(res.bookings) && res.bookings.length > 0) {
+          setJobs(
+            res.bookings.map((b) => ({
+              id: b.id,
+              customerName: b.requester?.name || 'Verified Customer',
+              category: b.jobRequest?.categoryId || 'Service',
+              description: b.jobRequest?.description || 'Confirmed service booking',
+              agreedAmount: (b.agreedAmount || 0) / 100,
+              status: b.status,
+              address: b.jobRequest?.exactAddress || 'Confirmed address',
+              phone: b.requester?.phone || '+1 (415) 555-0199',
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        // Keep demo jobs when offline
+      });
+  }, []);
+
+  const handleUpdateStatus = async (jobId: string, nextStatus: 'IN_PROGRESS' | 'COMPLETED') => {
+    const endpoint =
+      nextStatus === 'IN_PROGRESS'
+        ? `/api/v1/bookings/${jobId}/start`
+        : `/api/v1/bookings/${jobId}/complete`;
+    try {
+      await apiRequest(endpoint, { method: 'POST', body: JSON.stringify({}) });
+    } catch {
+      // Allow UI update for offline demo items
+    }
     setJobs((prev) =>
       prev.map((j) => (j.id === jobId ? { ...j, status: nextStatus } : j))
     );
