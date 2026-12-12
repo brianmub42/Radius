@@ -57,9 +57,29 @@ export default function NewBookingScreen() {
   const handleConfirmAndPay = async () => {
     try {
       setLoading(true);
-      // In live environment, calls backend /api/v1/bookings/instant
-      // and launches Stripe PaymentSheet
-      const mockBookingId = `book-${Date.now().toString().substring(7)}`;
+      const jobRes = await apiRequest<{ jobRequest: { id: string } }>('/api/v1/jobs', {
+        method: 'POST',
+        body: JSON.stringify({
+          categoryId: params.category || 'electrical',
+          description: jobDescription,
+          location: { latitude: 37.7749, longitude: -122.4194 },
+          exactAddress: address,
+          isUrgent,
+        }),
+      });
+
+      const bookingRes = await apiRequest<{ booking: { id: string } }>('/api/v1/bookings/instant', {
+        method: 'POST',
+        body: JSON.stringify({
+          jobRequestId: jobRes.jobRequest.id,
+          providerId: params.providerId || 'prov-01',
+          agreedAmount: agreedAmountCents,
+          currency: 'USD',
+          hasDamageProtection,
+        }),
+      });
+
+      const liveBookingId = bookingRes.booking.id;
 
       Alert.alert(
         'Stripe PaymentSheet',
@@ -69,7 +89,7 @@ export default function NewBookingScreen() {
             text: 'Track Job',
             onPress: () =>
               router.replace({
-                pathname: `/booking/${mockBookingId}`,
+                pathname: `/booking/${liveBookingId}`,
                 params: {
                   providerName: params.providerName || 'Dave Vance',
                   agreedAmount: (agreedAmountCents / 100).toFixed(2),

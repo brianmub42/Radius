@@ -54,6 +54,15 @@ export class InMemoryDatabase {
   public leadCreditTransactions: LeadCreditTransaction[] = [];
   public unlockedJobs: Map<string, Set<string>> = new Map();
   public auditLogs: AuditLog[] = [];
+  private mutationHook?: () => void;
+
+  public setMutationHook(hook: () => void): void {
+    this.mutationHook = hook;
+  }
+
+  public notifyMutation(): void {
+    if (this.mutationHook) this.mutationHook();
+  }
 
   constructor() {
     this.seed();
@@ -120,6 +129,7 @@ export class InMemoryDatabase {
       createdAt: new Date().toISOString(),
     };
     this.auditLogs.push(entry);
+    this.notifyMutation();
     return entry;
   }
 

@@ -22,16 +22,20 @@ import { LeadCreditsService } from './modules/credits/lead-credits.service.ts';
 import { InsuranceService } from './modules/insurance/insurance.service.ts';
 import { AnalyticsService } from './modules/analytics/analytics.service.ts';
 import { geoCache, GeoCacheService } from './modules/cache/geo-cache.service.ts';
+import { LiveWebSocketServer } from './modules/realtime/ws-server.ts';
+import { PostgresPersistence } from './db/pg-persistence.ts';
 import type { JwtPayload, ProviderProfile } from '../../../types/src/index.ts';
 
 export class RadiusApp {
   public server: http.Server;
+  public wsServer = new LiveWebSocketServer();
   private bookingService = new BookingService();
   private pricingService = new PricingService();
   private quoteService = new QuoteService(this.bookingService, this.pricingService);
 
   constructor() {
     this.server = http.createServer(this.handleRequest.bind(this));
+    this.wsServer.attach(this.server);
   }
 
   private async parseJsonBody(req: http.IncomingMessage): Promise<any> {
@@ -55,7 +59,10 @@ export class RadiusApp {
     });
   }
 
-  private sendJson(res: http.ServerResponse, statusCode: number, data: any) {
+  private sendJson(res: http.ServerResponse, statusCode: number, data: any, persistMutation = false) {
+    if (persistMutation && statusCode >= 200 && statusCode < 300) {
+      PostgresPersistence.scheduleSave();
+    }
     res.writeHead(statusCode, {
       'Content-Type': 'application/json',
       'Access-Control-Allow-Origin': '*',
@@ -63,6 +70,23 @@ export class RadiusApp {
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     });
     res.end(JSON.stringify(data));
+  }
+
+  private async parseRawBody(req: http.IncomingMessage, maxBytes = 10 * 1024 * 1024): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      let total = 0;
+      req.on('data', (chunk: Buffer) => {
+        total += chunk.length;
+        if (total > maxBytes) {
+          reject(new Error('File exceeds 10 MB limit'));
+          return;
+        }
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      });
+      req.on('end', () => resolve(Buffer.concat(chunks)));
+      req.on('error', reject);
+    });
   }
 
   private authenticate(req: http.IncomingMessage): JwtPayload | null {
@@ -95,7 +119,45 @@ export class RadiusApp {
 
     try {
       if (pathname === '/health' && method === 'GET') {
-        return this.sendJson(res, 200, { status: 'ok', service: 'radius-backend', timestamp: new Date().toISOString() });
+        return this.sendJson(res, 200, {
+          status: 'ok',
+          service: 'radius-backend',
+          storage: PostgresPersistence.isConnected() ? 'postgres' : 'memory',
+          wsClients: this.wsServer.getConnectedClientsCount(),
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      // --- SIGNED FILE STORAGE UPLOAD / DOWNLOAD ---
+      if (pathname === '/api/v1/storage/upload' && method === 'PUT') {
+        const key = parsedUrl.searchParams.get('key') || '';
+        const expires = parseInt(parsedUrl.searchParams.get('expires') || '0', 10);
+        const sig = parsedUrl.searchParams.get('sig') || '';
+        if (!key || !StorageService.verifySignedUrl('PUT', key, expires, sig)) {
+          return this.sendJson(res, 403, { error: 'Invalid or expired signed upload URL' });
+        }
+        const raw = await this.parseRawBody(req);
+        const saved = StorageService.saveFile(key, raw);
+        return this.sendJson(res, 200, { uploaded: true, ...saved });
+      }
+
+      if (pathname === '/api/v1/storage/download' && method === 'GET') {
+        const key = parsedUrl.searchParams.get('key') || '';
+        const expires = parseInt(parsedUrl.searchParams.get('expires') || '0', 10);
+        const sig = parsedUrl.searchParams.get('sig') || '';
+        if (!key || !StorageService.verifySignedUrl('GET', key, expires, sig)) {
+          return this.sendJson(res, 403, { error: 'Invalid or expired signed download URL' });
+        }
+        const file = StorageService.readFile(key);
+        if (!file) {
+          return this.sendJson(res, 404, { error: 'Document not found' });
+        }
+        res.writeHead(200, {
+          'Content-Type': file.contentType,
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(file.data);
+        return;
       }
 
       // --- AUTH ENDPOINTS ---
@@ -639,7 +701,12 @@ export class RadiusApp {
         const userPayload = this.authenticate(req);
         if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
 
-        const disputes = DisputeService.getDisputesWithSla();
+        const disputesWithSla = DisputeService.getDisputesWithSla();
+        const disputes = disputesWithSla.map((dispute) => {
+          const booking = db.bookings.get(dispute.bookingId);
+          const payment = Array.from(db.payments.values()).find((p) => p.bookingId === dispute.bookingId);
+          return { dispute, booking, payment };
+        });
         return this.sendJson(res, 200, { disputes });
       }
 
@@ -891,6 +958,49 @@ export class RadiusApp {
 
         const reconciliation = AnalyticsService.reconcileFinancials();
         return this.sendJson(res, 200, { reconciliation });
+      }
+
+      if (pathname === '/api/v1/admin/promotions' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const campaigns = Array.from(PromotionsService.campaigns.values()).map((c) => {
+          const provider = db.providerProfiles.get(c.providerId);
+          const user = provider ? db.users.get(provider.userId) : undefined;
+          return { ...c, providerName: user?.name || c.providerId };
+        });
+        return this.sendJson(res, 200, { campaigns, billingRecords: PromotionsService.getBillingRecords() });
+      }
+
+      if (pathname === '/api/v1/admin/business' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const accounts = Array.from(BusinessService.businessAccounts.values()).map((acc) => {
+          const templates = Array.from(BusinessService.recurringTemplates.values()).filter(
+            (t) => t.businessAccountId === acc.id
+          );
+          const invoices = BusinessService.getInvoices(acc.id);
+          return { ...acc, recurringTemplatesCount: templates.length, invoices };
+        });
+        return this.sendJson(res, 200, { accounts });
+      }
+
+      if (pathname === '/api/v1/admin/subscriptions' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const subscriptions = Array.from(db.subscriptions.values()).map((s) => ({
+          ...s,
+          user: db.users.get(s.userId),
+        }));
+        const activeRadiusPlus = subscriptions.filter((s) => s.status === 'ACTIVE' && s.plan === 'RADIUS_PLUS').length;
+        const activeProPlus = subscriptions.filter((s) => s.status === 'ACTIVE' && s.plan === 'PRO_PLUS').length;
+        const mrrCents = activeRadiusPlus * 1999 + activeProPlus * 4900;
+        return this.sendJson(res, 200, {
+          subscriptions,
+          summary: { activeRadiusPlus, activeProPlus, mrrCents },
+        });
       }
 
       return this.sendJson(res, 404, { error: 'Endpoint not found', path: pathname });

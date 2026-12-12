@@ -95,7 +95,7 @@ export class BusinessService {
     let user = Array.from(db.users.values()).find((u) => u.email === email.toLowerCase());
     if (!user) {
       user = {
-        id: `usr-biz-${Date.now()}`,
+        id: `usr-biz-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         role: 'REQUESTER',
         name,
         email: email.toLowerCase(),
@@ -211,6 +211,25 @@ export class BusinessService {
     });
 
     return invoice;
+  }
+
+  public static generateMonthlyInvoice(params: {
+    businessAccountId: string;
+    periodStart: string;
+    periodEnd: string;
+    currency?: string;
+  }): ConsolidatedInvoice {
+    return this.generateConsolidatedInvoice(params.businessAccountId, params.periodStart, params.periodEnd);
+  }
+
+  public static getInvoices(businessAccountId: string): ConsolidatedInvoice[] {
+    return Array.from(this.consolidatedInvoices.values()).filter(
+      (inv) => inv.businessAccountId === businessAccountId
+    );
+  }
+
+  public static getAccount(businessAccountId: string): BusinessAccount | undefined {
+    return this.businessAccounts.get(businessAccountId);
   }
 }
 

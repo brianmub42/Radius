@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from '../src/i18n';
 import { useLocation } from '../src/context/LocationContext';
 import { useAuth } from '../src/context/AuthContext';
+import { apiRequest } from '../src/api/client';
 
 interface ProviderCardData {
   id: string;
@@ -44,6 +45,38 @@ export default function HomeScreen() {
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
+  const [liveProviders, setLiveProviders] = useState<ProviderCardData[] | null>(null);
+
+  useEffect(() => {
+    const query = new URLSearchParams({
+      lat: '37.7749',
+      lng: '-122.4194',
+      radiusKm: String(searchRadiusKm),
+      verifiedOnly: 'true',
+      ...(selectedCategory !== 'all' ? { category: selectedCategory } : {}),
+    });
+    apiRequest<{ results: any[] }>(`/api/v1/providers/search?${query.toString()}`)
+      .then((res) => {
+        if (Array.isArray(res.results) && res.results.length > 0) {
+          setLiveProviders(
+            res.results.map((r) => ({
+              id: r.provider.id,
+              name: r.provider.user?.name || 'Verified Pro',
+              category: r.provider.categories?.[0] || 'general',
+              distanceKm: Math.round((r.distanceKm || 0) * 10) / 10,
+              ratingAvg: r.provider.ratingAvg || 4.8,
+              ratingCount: r.provider.ratingCount || 1,
+              bio: r.provider.bio || '',
+              approxZoneLabel: `${r.provider.approxZone || 'Local'} (~750m zone)`,
+              isSponsored: Boolean(r.isSponsored),
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        // Offline fallback uses sampleProviders below
+      });
+  }, [selectedCategory, searchRadiusKm]);
 
   // Seeded mock providers for the active city cluster
   const sampleProviders: ProviderCardData[] = [
@@ -100,7 +133,7 @@ export default function HomeScreen() {
     },
   ];
 
-  const filteredProviders = sampleProviders.filter((p) => {
+  const filteredProviders = (liveProviders || sampleProviders).filter((p) => {
     if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
     if (p.distanceKm > searchRadiusKm) return false;
     return true;

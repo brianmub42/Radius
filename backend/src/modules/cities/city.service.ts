@@ -67,5 +67,15 @@ export class CityService {
       currency: city.currency,
     };
   }
+
+  public static listCities(): CityConfig[] {
+    return this.getAllCities();
+  }
+
+  public static isCategoryEnabled(citySlug: string, categorySlug: string): boolean {
+    const city = this.getCity(citySlug);
+    if (!city) return true;
+    return city.enabledCategories.includes(categorySlug);
+  }
 }
 

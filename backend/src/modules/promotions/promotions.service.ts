@@ -154,5 +154,16 @@ export class PromotionsService {
 
     return record;
   }
+
+  public static getBillingRecords(campaignId?: string): PromotedBillingRecord[] {
+    if (campaignId) {
+      return this.billingRecords.filter((b) => b.campaignId === campaignId);
+    }
+    return [...this.billingRecords];
+  }
+
+  public static getCampaign(campaignId: string): PromotedListing | undefined {
+    return this.campaigns.get(campaignId);
+  }
 }
 

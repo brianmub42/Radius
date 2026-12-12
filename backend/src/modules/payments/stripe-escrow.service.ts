@@ -11,6 +11,36 @@ export interface EscrowHoldParams {
 }
 
 export class StripeEscrowService {
+  private static isLiveStripeConfigured(): boolean {
+    const key = process.env.STRIPE_SECRET_KEY || '';
+    return (key.startsWith('sk_test_') || key.startsWith('sk_live_')) && !key.includes('mock');
+  }
+
+  /**
+   * Calls Stripe's REST API directly (zero external SDK dependency) when a real STRIPE_SECRET_KEY is provided.
+   */
+  public static async callStripeApi(
+    endpoint: string,
+    params: Record<string, string>
+  ): Promise<any | null> {
+    if (!this.isLiveStripeConfigured()) return null;
+
+    const body = new URLSearchParams(params);
+    const res = await fetch(`https://api.stripe.com/v1${endpoint}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: body.toString(),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Stripe API error (${res.status}): ${errText}`);
+    }
+    return res.json();
+  }
+
   public static holdFunds(params: EscrowHoldParams): Payment {
     const {
       bookingId,
