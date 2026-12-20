@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -21,13 +21,34 @@ export default function ProviderOnboardingScreen() {
   if (!isAuthenticated) return <Redirect href="/auth/login" />;
   if (activeRole !== 'PROVIDER') return <Redirect href="/" />;
 
-  const [bio, setBio] = useState('Certified master electrician with 10 years experience in residential wiring, panel upgrades, and EV chargers.');
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(['electrical']);
+  const [bio, setBio] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [serviceRadius, setServiceRadius] = useState<number>(20);
-  const [licenseNumber, setLicenseNumber] = useState('CA-ELEC-98765');
-  const [uploadedDocName, setUploadedDocName] = useState<string | null>('license_cert_scan.pdf');
-  const [uploadedFileKey, setUploadedFileKey] = useState<string>('licenses/demo/license_cert_scan.pdf');
+  const [licenseNumber, setLicenseNumber] = useState('');
+  const [uploadedDocName, setUploadedDocName] = useState<string | null>(null);
+  const [uploadedFileKey, setUploadedFileKey] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    apiRequest<{ profile: any }>('/api/v1/providers/me')
+      .then((res) => {
+        if (res.profile) {
+          if (res.profile.bio) setBio(res.profile.bio);
+          if (Array.isArray(res.profile.categories) && res.profile.categories.length > 0) {
+            setSelectedCategories(res.profile.categories);
+          }
+          if (res.profile.serviceRadiusKm) setServiceRadius(res.profile.serviceRadiusKm);
+          if (res.profile.licenses?.[0]?.licenseNumber) {
+            setLicenseNumber(res.profile.licenses[0].licenseNumber);
+          }
+          if (res.profile.licenses?.[0]?.documentUrl) {
+            setUploadedFileKey(res.profile.licenses[0].documentUrl);
+            setUploadedDocName(res.profile.licenses[0].documentUrl.split('/').pop() || 'license_document.pdf');
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const CATEGORIES = [
     { id: 'welding', name: 'Welding' },

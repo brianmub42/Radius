@@ -190,6 +190,7 @@ export class RadiusApp {
           phone: body.phone,
           password: body.password,
           role: body.role || 'REQUESTER',
+          primaryCategory: body.primaryCategory,
         });
         return this.sendJson(res, 201, tokens, true);
       }
@@ -209,9 +210,9 @@ export class RadiusApp {
       if (pathname === '/api/v1/auth/forgot-password' && method === 'POST') {
         const body = await this.parseJsonBody(req);
         if (!body.destination) {
-          return this.sendJson(res, 400, { error: 'email or phone destination is required' });
+          return this.sendJson(res, 400, { error: 'email destination is required' });
         }
-        const result = AuthService.requestPasswordReset(body.destination);
+        const result = await AuthService.requestPasswordReset(body.destination);
         return this.sendJson(res, 200, result);
       }
 

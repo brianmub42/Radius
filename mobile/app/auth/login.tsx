@@ -10,15 +10,16 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 
 export default function LoginScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ email?: string }>();
   const { loginWithPassword, isAuthenticating } = useAuth();
 
-  const [email, setEmail] = useState('customer@radius.local');
-  const [password, setPassword] = useState('Radius2026!');
+  const [email, setEmail] = useState(params.email || 'customer@radius.local');
+  const [password, setPassword] = useState(params.email ? '' : 'Radius2026!');
   const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async () => {
@@ -76,8 +77,11 @@ export default function LoginScreen() {
             <TouchableOpacity
               style={styles.showBtn}
               onPress={() => setShowPassword((prev) => !prev)}
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
             >
-              <Text style={styles.showBtnText}>{showPassword ? 'Hide' : 'Show'}</Text>
+              <Text style={styles.showBtnText}>
+                {showPassword ? '🙈 Hide' : '👁️ Show'}
+              </Text>
             </TouchableOpacity>
           </View>
 

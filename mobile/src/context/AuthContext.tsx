@@ -26,8 +26,14 @@ interface AuthContextType {
     phone?: string;
     password: string;
     role: UserRole;
+    primaryCategory?: string;
   }) => Promise<void>;
-  requestPasswordReset: (destination: string) => Promise<{ mockCode?: string }>;
+  requestPasswordReset: (destination: string) => Promise<{
+    destination?: string;
+    emailSent?: boolean;
+    deliveryMethod?: string;
+    mockCode?: string;
+  }>;
   resetPassword: (destination: string, code: string, newPassword: string) => Promise<void>;
   sendOtp: (destination: string) => Promise<{ mockCode?: string }>;
   loginWithOtp: (destination: string, code: string, role?: UserRole) => Promise<void>;
@@ -108,6 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     phone?: string;
     password: string;
     role: UserRole;
+    primaryCategory?: string;
   }) => {
     setIsAuthenticating(true);
     try {
@@ -122,7 +129,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const requestPasswordReset = async (destination: string) => {
-    return apiRequest<{ destination: string; mockCode?: string }>('/api/v1/auth/forgot-password', {
+    return apiRequest<{
+      destination: string;
+      emailSent?: boolean;
+      deliveryMethod?: string;
+      mockCode?: string;
+    }>('/api/v1/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ destination }),
     });

@@ -101,4 +101,66 @@ describe('Provider Availability, Keyword Search & Small Adverts API', () => {
     assert.strictEqual(created.advert.businessName, 'SparkPro Welding');
     assert.ok(created.advert.headline.length <= 48);
   });
+
+  it('registers provider with starter profile and completes email forgot-password reset flow', async () => {
+    const regRes = await fetch(`${baseUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Kofi Mensah',
+        email: 'kofi.welder@example.com',
+        phone: '+14155550888',
+        password: 'OldPassword1!',
+        role: 'PROVIDER',
+        primaryCategory: 'welding',
+      }),
+    });
+    assert.strictEqual(regRes.status, 201);
+    const regData = (await regRes.json()) as any;
+    assert.strictEqual(regData.user.role, 'PROVIDER');
+    assert.strictEqual(regData.user.email, 'kofi.welder@example.com');
+
+    // Verify starter ProviderProfile exists immediately
+    const meRes = await fetch(`${baseUrl}/api/v1/providers/me`, {
+      headers: { Authorization: `Bearer ${regData.accessToken}` },
+    });
+    assert.strictEqual(meRes.status, 200);
+    const meData = (await meRes.json()) as any;
+    assert.ok(meData.profile, 'Expected auto-created starter ProviderProfile');
+    assert.deepStrictEqual(meData.profile.categories, ['welding']);
+
+    // Request password reset by user email
+    const forgotRes = await fetch(`${baseUrl}/api/v1/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ destination: 'kofi.welder@example.com' }),
+    });
+    assert.strictEqual(forgotRes.status, 200);
+    const forgotData = (await forgotRes.json()) as any;
+    assert.strictEqual(forgotData.destination, 'kofi.welder@example.com');
+    assert.ok(forgotData.mockCode, 'Expected 6-digit code in test mode');
+
+    // Reset password using email + code
+    const resetRes = await fetch(`${baseUrl}/api/v1/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        destination: 'kofi.welder@example.com',
+        code: forgotData.mockCode,
+        newPassword: 'NewPassword2!',
+      }),
+    });
+    assert.strictEqual(resetRes.status, 200);
+
+    // Login with new password succeeds
+    const loginRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'kofi.welder@example.com',
+        password: 'NewPassword2!',
+      }),
+    });
+    assert.strictEqual(loginRes.status, 200);
+  });
 });

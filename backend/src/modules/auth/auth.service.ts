@@ -1,6 +1,8 @@
 import * as crypto from 'node:crypto';
-import type { AuthTokens, JwtPayload, User, UserRole } from '../../../../types/src/index.ts';
+import type { AuthTokens, JwtPayload, ProviderProfile, User, UserRole } from '../../../../types/src/index.ts';
 import { db, type OtpRecord } from '../../db/in-memory-db.ts';
+import { EmailService } from '../notifications/email.service.ts';
+import { GeospatialService } from '../providers/geospatial.service.ts';
 
 export class AuthService {
   private static readonly JWT_SECRET = process.env.JWT_SECRET || 'radius-super-jwt-secret-key-2026';
@@ -132,10 +134,15 @@ export class AuthService {
     phone?: string;
     password: string;
     role: UserRole;
+    primaryCategory?: string;
   }): AuthTokens {
     const cleanEmail = params.email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      throw new Error('Valid email address is required');
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!cleanEmail || !emailRegex.test(cleanEmail)) {
+      throw new Error('Please enter a valid email address');
+    }
+    if (!params.name || params.name.trim().length < 2) {
+      throw new Error('Please enter your full name');
     }
     if (!params.password || params.password.length < 6) {
       throw new Error('Password must be at least 6 characters');
@@ -143,7 +150,7 @@ export class AuthService {
 
     for (const existing of db.users.values()) {
       if (existing.email.toLowerCase() === cleanEmail) {
-        throw new Error('An account with this email already exists');
+        throw new Error('An account with this email already exists. Please sign in or reset your password.');
       }
     }
 
@@ -151,14 +158,41 @@ export class AuthService {
     const user: User = {
       id: `user-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       role: assignedRole,
-      name: params.name.trim() || cleanEmail.split('@')[0],
-      phone: params.phone?.trim() || '+15550000000',
+      name: params.name.trim(),
+      phone: params.phone?.trim() || '',
       email: cleanEmail,
       passwordHash: this.hash(params.password),
       locale: 'en',
       createdAt: new Date().toISOString(),
     };
     db.users.set(user.id, user);
+
+    // Auto-initialize a starter ProviderProfile for new Service Providers
+    if (assignedRole === 'PROVIDER') {
+      const defaultLoc = { latitude: 37.7749, longitude: -122.4194 };
+      const starterProfile: ProviderProfile = {
+        id: `prov-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        userId: user.id,
+        bio: '',
+        categories: params.primaryCategory ? [params.primaryCategory] : [],
+        serviceRadiusKm: 20,
+        citySlug: 'san-francisco',
+        workingHours: {},
+        licenses: [],
+        verificationStatus: 'PENDING',
+        ratingAvg: 0,
+        ratingCount: 0,
+        isFeatured: false,
+        subscriptionPlan: 'PRO_BASIC',
+        availabilityStatus: 'AVAILABLE_NOW',
+        nextAvailableSlot: 'Available Now (~15 min)',
+        responseTimeMinutes: 15,
+        location: defaultLoc,
+        approxZone: GeospatialService.computeApproximateZone(defaultLoc),
+      };
+      db.providerProfiles.set(starterProfile.id, starterProfile);
+    }
+
     db.logAudit('USER_REGISTERED', 'USER', user.id, user.id, { email: cleanEmail, role: assignedRole });
 
     const accessToken = this.signToken(
@@ -208,23 +242,58 @@ export class AuthService {
     return { accessToken, refreshToken, user: safeUser as User };
   }
 
-  public static requestPasswordReset(destination: string): {
+  public static async requestPasswordReset(destination: string): Promise<{
     destination: string;
     expiresAt: Date;
+    emailSent: boolean;
+    deliveryMethod: 'resend' | 'sendgrid' | 'test_mode';
     mockCode?: string;
-  } {
+  }> {
     const cleanDest = destination.trim().toLowerCase();
     let found: User | undefined;
     for (const u of db.users.values()) {
-      if (u.email.toLowerCase() === cleanDest || u.phone === cleanDest) {
+      if (u.email.toLowerCase() === cleanDest || (u.phone && u.phone.toLowerCase() === cleanDest)) {
         found = u;
         break;
       }
     }
     if (!found) {
-      throw new Error('No account found with that email or phone');
+      throw new Error('No account found with that email address');
     }
-    return this.sendOtp(`reset:${cleanDest}`);
+
+    const emailConfigured = EmailService.isConfigured();
+    const code = emailConfigured
+      ? Math.floor(100000 + Math.random() * 900000).toString()
+      : '123456';
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    const record: OtpRecord = {
+      id: `reset-${Date.now()}`,
+      destination: found.email.toLowerCase(),
+      hashedCode: this.hash(code),
+      expiresAt,
+      attempts: 0,
+      createdAt: new Date(),
+    };
+
+    // Store under both entered destination and canonical email so reset works smoothly
+    db.otpRecords.set(`reset:${cleanDest}`, record);
+    db.otpRecords.set(`reset:${found.email.toLowerCase()}`, record);
+
+    const delivery = await EmailService.sendPasswordResetEmail({
+      to: found.email,
+      name: found.name,
+      code,
+      expiresMinutes: 10,
+    });
+
+    return {
+      destination: found.email,
+      expiresAt,
+      emailSent: delivery.sent,
+      deliveryMethod: delivery.provider,
+      mockCode: delivery.sent ? undefined : code,
+    };
   }
 
   public static resetPassword(params: {
