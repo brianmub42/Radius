@@ -8,13 +8,18 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect } from 'expo-router';
 import { useTranslation } from '../../src/i18n';
+import { useAuth } from '../../src/context/AuthContext';
 import { apiRequest } from '../../src/api/client';
 
 export default function ProviderOnboardingScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { isAuthenticated, activeRole } = useAuth();
+
+  if (!isAuthenticated) return <Redirect href="/auth/login" />;
+  if (activeRole !== 'PROVIDER') return <Redirect href="/" />;
 
   const [bio, setBio] = useState('Certified master electrician with 10 years experience in residential wiring, panel upgrades, and EV chargers.');
   const [selectedCategories, setSelectedCategories] = useState<string[]>(['electrical']);
@@ -25,13 +30,14 @@ export default function ProviderOnboardingScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const CATEGORIES = [
+    { id: 'welding', name: 'Welding' },
+    { id: 'plumbing', name: 'Plumbing' },
+    { id: 'electrical', name: 'Electrical' },
     { id: 'carpentry', name: 'Carpentry' },
     { id: 'mechanics', name: 'Mechanics' },
     { id: 'tree-removal', name: 'Tree Removal' },
     { id: 'landscaping', name: 'Landscaping' },
     { id: 'locksmith', name: 'Locksmith' },
-    { id: 'plumbing', name: 'Plumbing' },
-    { id: 'electrical', name: 'Electrical' },
     { id: 'appliance-repair', name: 'Appliance Repair' },
   ];
 

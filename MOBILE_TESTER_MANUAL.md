@@ -23,8 +23,9 @@ You can register a brand-new account in either role, or use the pre-seeded stagi
 
 | Role | Email | Password | Reset / OTP Code |
 | :--- | :--- | :--- | :--- |
-| **Customer (Find a Service)** | `customer@radius.local` | `Radius2026!` | `123456` |
-| **Service Provider (Pro)** | `pro@radius.local` | `Radius2026!` | `123456` |
+| **Customer (Consumer)** | `customer@radius.local` | `Radius2026!` | `123456` |
+| **Service Provider (Electrician)** | `pro@radius.local` | `Radius2026!` | `123456` |
+| **Service Provider (Welder)** | `tunde.welding@radius.local` | `Radius2026!` | `123456` |
 
 ---
 
@@ -36,31 +37,33 @@ You can register a brand-new account in either role, or use the pre-seeded stagi
    - *Expected:* Customers land on **Find a Service**; Providers land on **Profile & License Verification**.
 3. **Forgot Password Flow:** Tap **Sign Out** (top-right) → **Forgot Password?** → enter `customer@radius.local` → tap **Send Reset Code** → enter code **`123456`** and a new password (test **Show / Hide**) → tap **Reset Password** → sign in with the new password.
 
-### Suite B — Customer Mode (🔍 Find a Service)
-1. **Location & Radius Search:** Grant Location permission (or test denying it to verify manual city entry). Adjust the radius pills (`5 km`, `10 km`, `20 km`, `50 km`) and switch categories (`Electrical`, `Plumbing`, `Locksmith`, etc.).
-2. **Privacy & Sponsored Guardrails:**
-   - Confirm top sponsored pro displays the **`SPONSORED`** badge.
+### Suite B — Customer Mode (🔍 Customer)
+1. **Strict Role Menus:** Confirm the bottom navigation bar shows only Customer tabs (**Explore**, **My Bookings**, **Account**) with no Provider role-switcher.
+2. **Search, Nearest Pro & Availability:** Search by keyword (e.g., `welder`, `plumber`, `electrician`), toggle **🟢 Available Now**, sort by **📍 Nearest**, and verify the **⚡ Nearest Service Provider** spotlight card shows live distance, availability status, and 1-tap booking.
+3. **Interactive Radar Map & Small Adverts:** Switch to **Map** view to tap nearby provider pins, and verify the compact **Local Adverts** strip with **+ Place Ad**.
+4. **Privacy & Sponsored Guardrails:**
    - Confirm provider cards show only an **approximate zone (~750m)** and **no phone number or email** before booking confirmation.
-3. **Instant Booking & Fee Breakdown:** Tap **Book Now** on a verified pro:
+5. **Instant Booking & Fee Breakdown:** Tap **Book Now** on a verified pro:
    - Enter a job description, private service address, and agreed amount (e.g. `$150`).
    - Toggle **Urgent 24/7 Dispatch** (adds `$20.00` on urgent-eligible categories) and **Radius Shield Property Protection** (`$9.99`).
    - Verify the live breakdown: Agreed Price + 5% Booking Fee (min `$2.50`) + Urgent Surcharge + 8.5% City Tax + `$9.99` Protection.
    - Tap **Confirm & Authorize Payment** → confirm escrow hold alert and tap **Track Job**.
-4. **Tracking, Chat & Review:** Open **Booking Chat** to exchange messages, confirm completion once the pro marks the job done, and submit a 1–5 star review.
+6. **Tracking, Chat & Review:** Open **My Bookings** or **Booking Chat** to exchange messages, confirm completion once the pro marks the job done, and submit a 1–5 star review.
 
-### Suite C — Service Provider Mode (🛠️ Service Provider)
-Switch to **🛠️ Service Provider** using the top segmented bar (or sign in as `pro@radius.local`).
+### Suite C — Service Provider Mode (🛠️ Service Pro)
+Sign in as `pro@radius.local` or `tunde.welding@radius.local` (or register a new Service Provider account).
 
-1. **Profile & License Verification:** Open **Profile & License Verification**, select trade categories, set service radius, tap **Select Document** (generates signed upload URL), and tap **Submit for Verification**.
+1. **Strict Role Menus & Live Availability:** Confirm the bottom navigation bar shows only Provider tabs (**Dashboard**, **Job Inbox**, **Earnings**, **Pro Profile**). Toggle **Live Availability** between **🟢 Available Now**, **🟡 Busy**, and **⚪ Offline** and verify it updates for Customers immediately.
+2. **Profile & License Verification:** Open **Pro Profile**, select trade categories (including **Welding**, **Plumbing**, **Electrical**), set service radius, tap **Select Document** (generates signed upload URL), and tap **Submit for Verification**.
    - *Expected:* Application appears in the Admin Portal's **Pro Verifications** queue (`http://212.90.121.97:8088`).
-2. **Real-Time Service Request Alerts (2-Phone Test):**
-   - Keep **Phone A** signed in as `pro@radius.local` in **Service Provider** mode (verify **🟢 Live Dispatch Active** is shown).
+3. **Real-Time Service Request Alerts (2-Phone Test):**
+   - Keep **Phone A** signed in as `pro@radius.local` in **Service Provider** mode.
    - On **Phone B**, sign in as `customer@radius.local` and submit a new booking.
    - *Expected:* **Phone A** immediately displays a dark-navy/red **Live Alert Banner** at the top of the screen and adds the request under **🔔 Live Incoming Requests**. Tap **View** to jump to the Job Inbox.
-3. **Job Inbox Lifecycle:** Open **Job Inbox & Live Bookings**:
+4. **Job Inbox Lifecycle:** Open **Job Inbox**:
    - Verify confirmed customer address and phone are now visible.
    - Tap **Start Job** (`BOOKED` → `IN_PROGRESS`), then **Mark Complete** (`IN_PROGRESS` → `COMPLETED`).
-4. **Earnings & Pro Plus:** Open **Earnings & Escrow Payouts** to verify gross bookings, commission deduction (12% standard / 8% Pro Plus), and net payout history.
+5. **Earnings & Small Adverts:** Open **Earnings** to verify gross bookings, commission deduction (12% standard / 8% Pro Plus), and net payout history, and test placing a compact advert from the Dashboard.
 
 ---
 

@@ -68,10 +68,10 @@ export default function RegisterScreen() {
             onPress={() => setRole('REQUESTER')}
           >
             <Text style={[styles.roleTitle, role === 'REQUESTER' && styles.roleTitleActive]}>
-              🔍 Find a Service
+              🔍 Customer
             </Text>
             <Text style={[styles.roleDesc, role === 'REQUESTER' && styles.roleDescActive]}>
-              Discover, book &amp; pay verified local pros
+              Search nearby pros, see availability &amp; book
             </Text>
           </TouchableOpacity>
 
@@ -83,7 +83,7 @@ export default function RegisterScreen() {
               🛠️ Service Provider
             </Text>
             <Text style={[styles.roleDesc, role === 'PROVIDER' && styles.roleDescActive]}>
-              Receive live job alerts &amp; get paid
+              Welder, plumber, electrician &amp; more
             </Text>
           </TouchableOpacity>
         </View>

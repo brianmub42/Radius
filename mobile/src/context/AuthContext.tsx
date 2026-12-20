@@ -19,7 +19,6 @@ interface AuthContextType {
   isAuthenticating: boolean;
   liveAlerts: LiveServiceAlert[];
   dismissAlert: (id: string) => void;
-  switchRole: () => void;
   loginWithPassword: (email: string, password: string) => Promise<void>;
   registerWithPassword: (params: {
     name: string;
@@ -42,7 +41,6 @@ const AuthContext = createContext<AuthContextType>({
   isAuthenticating: false,
   liveAlerts: [],
   dismissAlert: () => {},
-  switchRole: () => {},
   loginWithPassword: async () => {},
   registerWithPassword: async () => {},
   requestPasswordReset: async () => ({}),
@@ -157,17 +155,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const switchRole = () => {
-    const nextRole: UserRole = activeRole === 'REQUESTER' ? 'PROVIDER' : 'REQUESTER';
-    setActiveRole(nextRole);
-    const dest = nextRole === 'PROVIDER' ? 'pro@radius.local' : 'customer@radius.local';
-    sendOtp(dest)
-      .then((otp) => loginWithOtp(dest, otp.mockCode || '123456', nextRole))
-      .catch(() => {
-        // Keep local role switch if offline
-      });
-  };
-
   const logout = () => {
     realtimeClient.disconnect();
     setUser(null);
@@ -186,7 +173,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticating,
         liveAlerts,
         dismissAlert,
-        switchRole,
         loginWithPassword,
         registerWithPassword,
         requestPasswordReset,

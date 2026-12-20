@@ -7,8 +7,9 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect } from 'expo-router';
 import { useTranslation } from '../../src/i18n';
+import { useAuth } from '../../src/context/AuthContext';
 import { apiRequest } from '../../src/api/client';
 
 interface JobItem {
@@ -25,6 +26,10 @@ interface JobItem {
 export default function ProviderInboxScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { isAuthenticated, activeRole } = useAuth();
+
+  if (!isAuthenticated) return <Redirect href="/auth/login" />;
+  if (activeRole !== 'PROVIDER') return <Redirect href="/" />;
 
   const [jobs, setJobs] = useState<JobItem[]>([
     {

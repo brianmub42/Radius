@@ -73,4 +73,13 @@ export const SEED_CATEGORIES: Category[] = [
     isUrgentEligible: false,
     iconName: 'cpu',
   },
+  {
+    id: 'cat-welding-09',
+    slug: 'welding',
+    name: 'Welding & Fabrication',
+    description: 'Mobile MIG/TIG/Stick welding, gate & fence repairs, structural steel, and metal fabrication.',
+    requiresLicense: true,
+    isUrgentEligible: true,
+    iconName: 'flame',
+  },
 ];

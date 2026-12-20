@@ -16,6 +16,7 @@ import type {
   Quote,
   RecurringJobTemplate,
   Review,
+  SmallAdvert,
   Subscription,
   User,
 } from '../../../types/src/index.ts';
@@ -53,6 +54,7 @@ export class InMemoryDatabase {
   public leadCreditBalances: Map<string, number> = new Map();
   public leadCreditTransactions: LeadCreditTransaction[] = [];
   public unlockedJobs: Map<string, Set<string>> = new Map();
+  public smallAdverts: Map<string, SmallAdvert> = new Map();
   public auditLogs: AuditLog[] = [];
   private mutationHook?: () => void;
 
@@ -90,6 +92,7 @@ export class InMemoryDatabase {
     this.leadCreditBalances.clear();
     this.leadCreditTransactions = [];
     this.unlockedJobs.clear();
+    this.smallAdverts.clear();
     this.auditLogs = [];
     this.seed();
   }
@@ -144,9 +147,13 @@ export class InMemoryDatabase {
     categorySlug?: string;
     verifiedOnly?: boolean;
     minRating?: number;
+    availableNow?: boolean;
+    query?: string;
+    sort?: 'recommended' | 'nearest' | 'rating';
   }): Array<{ provider: ProviderProfile; distanceKm: number; searchRankScore: number }> {
     const target = { latitude: params.latitude, longitude: params.longitude };
     const results: Array<{ provider: ProviderProfile; distanceKm: number; searchRankScore: number }> = [];
+    const normalizedQuery = params.query?.trim().toLowerCase() || '';
 
     for (const provider of this.providerProfiles.values()) {
       if (params.verifiedOnly !== false && provider.verificationStatus !== 'VERIFIED') {
@@ -164,6 +171,21 @@ export class InMemoryDatabase {
         continue;
       }
 
+      if (params.availableNow && provider.availabilityStatus !== 'AVAILABLE_NOW') {
+        continue;
+      }
+
+      if (normalizedQuery) {
+        const providerUser = this.users.get(provider.userId);
+        const categoryNames = provider.categories
+          .map((slug) => this.categories.get(slug)?.name || slug)
+          .join(' ');
+        const haystack = `${providerUser?.name || ''} ${provider.bio || ''} ${provider.categories.join(' ')} ${categoryNames}`.toLowerCase();
+        if (!haystack.includes(normalizedQuery)) {
+          continue;
+        }
+      }
+
       const distanceKm = GeospatialService.calculateDistanceKm(target, provider.location);
 
       if (
@@ -172,10 +194,13 @@ export class InMemoryDatabase {
       ) {
         // Search ranking algorithm:
         // Base score = (50 - distanceKm) * 2 + (ratingAvg * 10)
+        // Available Now bonus = +25
         // Featured (PRO_PLUS) boost = +1000 bonus points for top placement
         const isFeatured = provider.isFeatured || provider.subscriptionPlan === 'PRO_PLUS';
+        const availBoost = provider.availabilityStatus === 'AVAILABLE_NOW' ? 25 : 0;
         const searchRankScore =
           (isFeatured ? 1000 : 0) +
+          availBoost +
           (50 - distanceKm) * 2 +
           (provider.ratingAvg || 0) * 10;
 
@@ -187,8 +212,14 @@ export class InMemoryDatabase {
       }
     }
 
-    // Sort by searchRankScore descending (highest score first)
-    results.sort((a, b) => b.searchRankScore - a.searchRankScore);
+    if (params.sort === 'nearest') {
+      results.sort((a, b) => a.distanceKm - b.distanceKm);
+    } else if (params.sort === 'rating') {
+      results.sort((a, b) => (b.provider.ratingAvg || 0) - (a.provider.ratingAvg || 0) || a.distanceKm - b.distanceKm);
+    } else {
+      // Sort by searchRankScore descending (highest score first)
+      results.sort((a, b) => b.searchRankScore - a.searchRankScore);
+    }
     return results;
   }
 }

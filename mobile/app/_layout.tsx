@@ -1,34 +1,27 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { I18nProvider, useTranslation } from '../src/i18n';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { LocationProvider } from '../src/context/LocationContext';
+import { RoleTabBar } from '../src/components/RoleTabBar';
 
 function HeaderRight() {
-  const { activeRole, switchRole, isAuthenticated, logout } = useAuth();
-  const { t } = useTranslation();
+  const { activeRole, isAuthenticated, logout } = useAuth();
   const router = useRouter();
 
   if (!isAuthenticated) return null;
 
+  const isProvider = activeRole === 'PROVIDER';
+
   return (
     <View style={styles.headerRightContainer}>
-      {activeRole === 'PROVIDER' ? (
-        <TouchableOpacity
-          style={styles.proActionBtn}
-          onPress={() => router.push('/provider/inbox')}
-        >
-          <Text style={styles.proActionText}>Inbox</Text>
-        </TouchableOpacity>
-      ) : null}
-
-      <TouchableOpacity style={styles.roleBadge} onPress={switchRole}>
-        <Text style={styles.roleText}>
-          {activeRole === 'REQUESTER' ? t('requesterMode') : t('providerMode')}
+      <View style={[styles.rolePill, isProvider ? styles.rolePillPro : styles.rolePillCustomer]}>
+        <Text style={[styles.rolePillText, isProvider ? styles.rolePillTextPro : styles.rolePillTextCustomer]}>
+          {isProvider ? '🛠️ Service Pro' : '🔍 Customer'}
         </Text>
-      </TouchableOpacity>
+      </View>
 
       <TouchableOpacity
         style={styles.logoutBtn}
@@ -76,91 +69,107 @@ function LiveProviderAlertBanner() {
 
 function RootNavigation() {
   const { t } = useTranslation();
+  const { activeRole } = useAuth();
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
       <StatusBar style="dark" />
       <LiveProviderAlertBanner />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: '#ffffff' },
-          headerTintColor: '#0f172a',
-          headerTitleStyle: { fontWeight: '700' },
-          headerShadowVisible: false,
-          headerRight: () => <HeaderRight />,
-        }}
-      >
-        <Stack.Screen name="auth/login" options={{ headerShown: false }} />
-        <Stack.Screen name="auth/register" options={{ headerShown: false }} />
-        <Stack.Screen name="auth/forgot-password" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="index"
-          options={{
-            title: t('appName'),
+      <View style={{ flex: 1 }}>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: '#ffffff' },
+            headerTintColor: '#0f172a',
+            headerTitleStyle: { fontWeight: '800' },
+            headerShadowVisible: false,
+            headerRight: () => <HeaderRight />,
           }}
-        />
-        <Stack.Screen
-          name="provider/[id]"
-          options={{
-            title: 'Provider Profile',
-          }}
-        />
-        <Stack.Screen
-          name="booking/new"
-          options={{
-            title: t('bookingSummary'),
-          }}
-        />
-        <Stack.Screen
-          name="booking/[id]"
-          options={{
-            title: 'Job Tracking',
-          }}
-        />
-        <Stack.Screen
-          name="chat/[bookingId]"
-          options={{
-            title: t('chatTitle'),
-          }}
-        />
-        <Stack.Screen
-          name="review/[bookingId]"
-          options={{
-            title: t('leaveReviewTitle'),
-          }}
-        />
-        <Stack.Screen
-          name="provider/onboarding"
-          options={{
-            title: t('proOnboardingTitle'),
-          }}
-        />
-        <Stack.Screen
-          name="provider/inbox"
-          options={{
-            title: 'Pro Job Inbox',
-          }}
-        />
-        <Stack.Screen
-          name="provider/earnings"
-          options={{
-            title: t('proEarningsTitle'),
-          }}
-        />
-        <Stack.Screen
-          name="subscription/index"
-          options={{
-            title: 'Radius Plus & Pro Plans',
-          }}
-        />
-        <Stack.Screen
-          name="job/[id]/quotes"
-          options={{
-            title: 'Compare Quotes',
-          }}
-        />
-      </Stack>
-    </>
+        >
+          <Stack.Screen name="auth/login" options={{ headerShown: false }} />
+          <Stack.Screen name="auth/register" options={{ headerShown: false }} />
+          <Stack.Screen name="auth/forgot-password" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="index"
+            options={{
+              title: activeRole === 'PROVIDER' ? 'Radius Pro' : t('appName'),
+            }}
+          />
+          <Stack.Screen
+            name="bookings"
+            options={{
+              title: 'My Bookings',
+            }}
+          />
+          <Stack.Screen
+            name="account"
+            options={{
+              title: 'My Account',
+            }}
+          />
+          <Stack.Screen
+            name="provider/[id]"
+            options={{
+              title: 'Provider Profile',
+            }}
+          />
+          <Stack.Screen
+            name="booking/new"
+            options={{
+              title: t('bookingSummary'),
+            }}
+          />
+          <Stack.Screen
+            name="booking/[id]"
+            options={{
+              title: 'Job Tracking',
+            }}
+          />
+          <Stack.Screen
+            name="chat/[bookingId]"
+            options={{
+              title: t('chatTitle'),
+            }}
+          />
+          <Stack.Screen
+            name="review/[bookingId]"
+            options={{
+              title: t('leaveReviewTitle'),
+            }}
+          />
+          <Stack.Screen
+            name="provider/onboarding"
+            options={{
+              title: 'Pro Profile & Verification',
+            }}
+          />
+          <Stack.Screen
+            name="provider/inbox"
+            options={{
+              title: 'Pro Job Inbox',
+            }}
+          />
+          <Stack.Screen
+            name="provider/earnings"
+            options={{
+              title: t('proEarningsTitle'),
+            }}
+          />
+          <Stack.Screen
+            name="subscription/index"
+            options={{
+              title: 'Radius Plus & Pro Plans',
+            }}
+          />
+          <Stack.Screen
+            name="job/[id]/quotes"
+            options={{
+              title: 'Compare Quotes',
+            }}
+          />
+        </Stack>
+      </View>
+      <RoleTabBar />
+    </View>
   );
 }
 
@@ -182,33 +191,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  roleBadge: {
-    backgroundColor: '#0284c7',
+  rolePill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 20,
+    borderWidth: 1,
   },
-  roleText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
+  rolePillCustomer: {
+    backgroundColor: '#e0f2fe',
+    borderColor: '#7dd3fc',
   },
-  proActionBtn: {
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
+  rolePillPro: {
+    backgroundColor: '#d1fae5',
+    borderColor: '#6ee7b7',
   },
-  proActionText: {
-    color: '#0f172a',
-    fontSize: 12,
-    fontWeight: '600',
+  rolePillText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  rolePillTextCustomer: {
+    color: '#0369a1',
+  },
+  rolePillTextPro: {
+    color: '#047857',
   },
   logoutBtn: {
     backgroundColor: '#fee2e2',
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   logoutText: {
     color: '#991b1b',

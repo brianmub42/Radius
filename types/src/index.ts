@@ -1,5 +1,7 @@
 export type UserRole = 'REQUESTER' | 'PROVIDER' | 'ADMIN';
 
+export type AvailabilityStatus = 'AVAILABLE_NOW' | 'BUSY' | 'OFFLINE';
+
 export type VerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
 
 export type BookingStatus =
@@ -103,6 +105,11 @@ export interface ProviderProfile {
   promotedCampaignId?: string;
   subscriptionPlan?: SubscriptionPlan;
   leadCreditsBalance?: number;
+  availabilityStatus?: AvailabilityStatus;
+  nextAvailableSlot?: string;
+  responseTimeMinutes?: number;
+  hourlyRateCents?: number;
+  availabilityUpdatedAt?: string;
   user?: Partial<User>;
 }
 
@@ -502,6 +509,23 @@ export interface ProviderSearchParams {
   verifiedOnly?: boolean;
   minRating?: number;
   availableNow?: boolean;
+  query?: string;
+  sort?: 'recommended' | 'nearest' | 'rating';
+}
+
+export interface SmallAdvert {
+  id: string;
+  createdByUserId: string;
+  businessName: string;
+  headline: string;
+  tagline: string;
+  categorySlug?: string;
+  ctaLabel: string;
+  contactOrLink?: string;
+  badgeText?: string;
+  accentColor?: string;
+  active: boolean;
+  createdAt: string;
 }
 
 export interface ProviderSearchResult {

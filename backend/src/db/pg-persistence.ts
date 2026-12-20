@@ -22,6 +22,7 @@ interface SerializedState {
   recurringTemplates: Array<[string, any]>;
   consolidatedInvoices: Array<[string, any]>;
   insuranceClaims: Array<[string, any]>;
+  smallAdverts?: Array<[string, any]>;
   cities: any[];
 }
 
@@ -103,6 +104,7 @@ export class PostgresPersistence {
       recurringTemplates: Array.from(BusinessService.recurringTemplates.entries()),
       consolidatedInvoices: Array.from(BusinessService.consolidatedInvoices.entries()),
       insuranceClaims: Array.from(InsuranceService.claims.entries()),
+      smallAdverts: Array.from(db.smallAdverts.entries()),
       cities: CityService.getAllCities(),
     };
   }
@@ -140,6 +142,7 @@ export class PostgresPersistence {
     BusinessService.recurringTemplates = new Map(s.recurringTemplates || []);
     BusinessService.consolidatedInvoices = new Map(s.consolidatedInvoices || []);
     InsuranceService.claims = new Map(s.insuranceClaims || []);
+    db.smallAdverts = new Map(s.smallAdverts || []);
 
     if (Array.isArray(s.cities)) {
       for (const city of s.cities) {

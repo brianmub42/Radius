@@ -264,6 +264,76 @@ export class RadiusApp {
       }
 
       // --- PROVIDER DISCOVERY & SEARCH ---
+      if (pathname === '/api/v1/providers/me' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload) return this.sendJson(res, 401, { error: 'Unauthorized' });
+
+        const profile = Array.from(db.providerProfiles.values()).find((p) => p.userId === userPayload.sub);
+        if (!profile) {
+          return this.sendJson(res, 200, { profile: null });
+        }
+        const providerUser = db.users.get(profile.userId);
+        return this.sendJson(res, 200, {
+          profile: {
+            ...profile,
+            availabilityStatus: profile.availabilityStatus || 'AVAILABLE_NOW',
+            nextAvailableSlot: profile.nextAvailableSlot || 'Available Now',
+            user: providerUser,
+          },
+        });
+      }
+
+      if (pathname === '/api/v1/providers/availability' && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload) return this.sendJson(res, 401, { error: 'Unauthorized' });
+        if (userPayload.role !== 'PROVIDER' && userPayload.role !== 'ADMIN') {
+          return this.sendJson(res, 403, { error: 'Only service providers can update availability' });
+        }
+
+        const body = await this.parseJsonBody(req);
+        const allowedStatuses = ['AVAILABLE_NOW', 'BUSY', 'OFFLINE'];
+        if (!allowedStatuses.includes(body.availabilityStatus)) {
+          return this.sendJson(res, 400, { error: 'Invalid availabilityStatus' });
+        }
+
+        let profile = Array.from(db.providerProfiles.values()).find((p) => p.userId === userPayload.sub);
+        if (!profile) {
+          profile = {
+            id: `prov-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+            userId: userPayload.sub,
+            bio: 'Verified local service professional.',
+            categories: ['general'],
+            serviceRadiusKm: 20,
+            citySlug: 'san-francisco',
+            workingHours: {},
+            licenses: [],
+            verificationStatus: 'PENDING',
+            ratingAvg: 0,
+            ratingCount: 0,
+            location: { latitude: 37.7749, longitude: -122.4194 },
+            approxZone: GeospatialService.computeApproximateZone({ latitude: 37.7749, longitude: -122.4194 }),
+          };
+        }
+
+        profile.availabilityStatus = body.availabilityStatus;
+        profile.nextAvailableSlot =
+          typeof body.nextAvailableSlot === 'string' && body.nextAvailableSlot.trim()
+            ? body.nextAvailableSlot.trim()
+            : body.availabilityStatus === 'AVAILABLE_NOW'
+              ? 'Available Now (~15 min)'
+              : body.availabilityStatus === 'BUSY'
+                ? 'Next slot: Today 4:00 PM'
+                : 'Currently Offline';
+        if (typeof body.responseTimeMinutes === 'number') {
+          profile.responseTimeMinutes = body.responseTimeMinutes;
+        }
+        profile.availabilityUpdatedAt = new Date().toISOString();
+        db.providerProfiles.set(profile.id, profile);
+        geoCache.clear();
+
+        return this.sendJson(res, 200, { profile }, true);
+      }
+
       if (pathname === '/api/v1/providers/profile' && method === 'POST') {
         const userPayload = this.authenticate(req);
         if (!userPayload) return this.sendJson(res, 401, { error: 'Unauthorized' });
@@ -277,21 +347,27 @@ export class RadiusApp {
           bio: body.bio || '',
           categories: body.categories || [],
           serviceRadiusKm: body.serviceRadiusKm || 10,
-          workingHours: body.workingHours || {},
-          licenses: body.licenses || [],
+          citySlug: existing?.citySlug || 'san-francisco',
+          workingHours: body.workingHours || existing?.workingHours || {},
+          licenses: body.licenses || existing?.licenses || [],
           verificationStatus: existing?.verificationStatus || 'PENDING',
           ratingAvg: existing?.ratingAvg || 0.0,
           ratingCount: existing?.ratingCount || 0,
           isFeatured: existing?.isFeatured || false,
           subscriptionPlan: existing?.subscriptionPlan || 'PRO_BASIC',
-          location: body.location || { latitude: 37.7749, longitude: -122.4194 },
+          availabilityStatus: body.availabilityStatus || existing?.availabilityStatus || 'AVAILABLE_NOW',
+          nextAvailableSlot: body.nextAvailableSlot || existing?.nextAvailableSlot || 'Available Now (~15 min)',
+          responseTimeMinutes: existing?.responseTimeMinutes || 12,
+          hourlyRateCents: body.hourlyRateCents || existing?.hourlyRateCents || 8500,
+          location: body.location || existing?.location || { latitude: 37.7749, longitude: -122.4194 },
           approxZone: GeospatialService.computeApproximateZone(
-            body.location || { latitude: 37.7749, longitude: -122.4194 }
+            body.location || existing?.location || { latitude: 37.7749, longitude: -122.4194 }
           ),
         };
 
         db.providerProfiles.set(profile.id, profile);
-        return this.sendJson(res, 200, { profile });
+        geoCache.clear();
+        return this.sendJson(res, 200, { profile }, true);
       }
 
       if (pathname === '/api/v1/providers/search' && method === 'GET') {
@@ -303,7 +379,13 @@ export class RadiusApp {
         const minRating = parsedUrl.searchParams.get('minRating')
           ? parseFloat(parsedUrl.searchParams.get('minRating')!)
           : undefined;
+        const availableNow = parsedUrl.searchParams.get('availableNow') === 'true';
+        const query = parsedUrl.searchParams.get('q') || undefined;
+        const sortParam = parsedUrl.searchParams.get('sort');
+        const sort: 'recommended' | 'nearest' | 'rating' =
+          sortParam === 'nearest' || sortParam === 'rating' ? sortParam : 'recommended';
 
+        const useCache = !query && !availableNow && sort === 'recommended';
         const cacheKey = GeoCacheService.makeKey({
           latitude: lat,
           longitude: lng,
@@ -313,9 +395,9 @@ export class RadiusApp {
           minRating,
         });
 
-        let results = geoCache.get<Array<{ provider: ProviderProfile; distanceKm: number; searchRankScore: number }>>(
-          cacheKey
-        );
+        let results = useCache
+          ? geoCache.get<Array<{ provider: ProviderProfile; distanceKm: number; searchRankScore: number }>>(cacheKey)
+          : null;
 
         if (!results) {
           results = db.findProvidersInRadius({
@@ -325,16 +407,30 @@ export class RadiusApp {
             categorySlug,
             verifiedOnly,
             minRating,
+            availableNow,
+            query,
+            sort,
           });
-          geoCache.set(cacheKey, results);
+          if (useCache) {
+            geoCache.set(cacheKey, results);
+          }
         }
 
-        const withPromotions = PromotionsService.injectPromotedListings(results, { categorySlug });
+        const withPromotions =
+          sort === 'recommended' && !query
+            ? PromotionsService.injectPromotedListings(results, { categorySlug })
+            : results.map((r) => ({ ...r, isSponsored: false }));
 
         const maskedResults = withPromotions.map((r) => {
           const providerUser = db.users.get(r.provider.userId);
           const sanitizedProvider = GeospatialService.maskProviderForSearch(
-            { ...r.provider, user: providerUser },
+            {
+              ...r.provider,
+              availabilityStatus: r.provider.availabilityStatus || 'AVAILABLE_NOW',
+              nextAvailableSlot: r.provider.nextAvailableSlot || 'Available Now (~15 min)',
+              responseTimeMinutes: r.provider.responseTimeMinutes || 15,
+              user: providerUser,
+            },
             false
           );
           return {
@@ -522,6 +618,47 @@ export class RadiusApp {
         return this.sendJson(res, 200, result);
       }
 
+      // --- SMALL ADVERTS ---
+      if (pathname === '/api/v1/adverts' && method === 'GET') {
+        const category = parsedUrl.searchParams.get('category') || undefined;
+        const adverts = Array.from(db.smallAdverts.values())
+          .filter((ad) => ad.active && (!category || category === 'all' || !ad.categorySlug || ad.categorySlug === category))
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return this.sendJson(res, 200, { adverts });
+      }
+
+      if (pathname === '/api/v1/adverts' && method === 'POST') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload) return this.sendJson(res, 401, { error: 'Unauthorized' });
+
+        const body = await this.parseJsonBody(req);
+        const businessName = String(body.businessName || '').trim();
+        const headline = String(body.headline || '').trim();
+        const tagline = String(body.tagline || '').trim();
+
+        if (!businessName || !headline) {
+          return this.sendJson(res, 400, { error: 'businessName and headline are required' });
+        }
+
+        const advert = {
+          id: `ad-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          createdByUserId: userPayload.sub,
+          businessName: businessName.slice(0, 36),
+          headline: headline.slice(0, 48),
+          tagline: (tagline || 'Local service offer on Radius').slice(0, 80),
+          categorySlug: body.categorySlug || undefined,
+          ctaLabel: String(body.ctaLabel || 'View Offer').trim().slice(0, 18),
+          contactOrLink: body.contactOrLink ? String(body.contactOrLink).trim().slice(0, 60) : undefined,
+          badgeText: String(body.badgeText || 'LOCAL AD').trim().slice(0, 12).toUpperCase(),
+          accentColor: body.accentColor || '#0284c7',
+          active: true,
+          createdAt: new Date().toISOString(),
+        };
+
+        db.smallAdverts.set(advert.id, advert);
+        return this.sendJson(res, 201, { advert }, true);
+      }
+
       // --- BOOKINGS & ESCROW ---
       if (pathname === '/api/v1/bookings/instant' && method === 'POST') {
         const userPayload = this.authenticate(req);
@@ -567,9 +704,20 @@ export class RadiusApp {
             userPayload.role === 'ADMIN'
           ) {
             const payment = this.bookingService.getBookingPayment(b.id);
-            userBookings.push({ ...b, payment });
+            const providerUser = provider ? db.users.get(provider.userId) : undefined;
+            const requesterUser = db.users.get(b.requesterId);
+            const jobRequest = db.jobRequests.get(b.jobRequestId);
+            userBookings.push({
+              ...b,
+              payment,
+              jobRequest,
+              providerName: providerUser?.name || 'Verified Pro',
+              providerCategory: provider?.categories?.[0] || jobRequest?.categoryId || 'service',
+              requesterName: requesterUser?.name || 'Customer',
+            });
           }
         }
+        userBookings.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         return this.sendJson(res, 200, { bookings: userBookings });
       }
 

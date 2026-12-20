@@ -1,9 +1,15 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Redirect } from 'expo-router';
 import { useTranslation } from '../../src/i18n';
+import { useAuth } from '../../src/context/AuthContext';
 
 export default function ProviderEarningsScreen() {
   const { t } = useTranslation();
+  const { isAuthenticated, activeRole } = useAuth();
+
+  if (!isAuthenticated) return <Redirect href="/auth/login" />;
+  if (activeRole !== 'PROVIDER') return <Redirect href="/" />;
 
   const earnings = {
     grossBookings: 3450.0,
