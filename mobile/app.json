@@ -28,7 +28,9 @@
       "permissions": [
         "INTERNET",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "plugins": [
@@ -49,8 +51,15 @@
       ]
     ],
     "extra": {
-      "apiUrl": "http://212.90.121.97:8088"
+      "apiUrl": "http://212.90.121.97:8088",
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "c8e5c71b-7bec-4b2b-938e-888364f217c1"
+      }
     },
-    "scheme": "radius"
+    "scheme": "radius",
+    "owner": "brianmubaiguru"
   }
 }
