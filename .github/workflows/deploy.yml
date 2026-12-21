@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: http://${{ secrets.SSH_HOST }}:8088
+      url: http://212.90.121.97:8088
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.0
