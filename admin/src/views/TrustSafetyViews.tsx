@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AdminApi } from '../api';
+import { ActionModal } from '../components/ActionModal';
 import { fmtDate, fmtMoney } from './helpers';
 
 export function VerificationsView({
@@ -11,6 +12,8 @@ export function VerificationsView({
   onRefresh: () => Promise<void>;
   showToast: (msg: string) => void;
 }) {
+  const [rejectTarget, setRejectTarget] = useState<string | null>(null);
+
   const handleApprove = async (providerId: string) => {
     try {
       await AdminApi.approveProvider(providerId);
@@ -21,15 +24,12 @@ export function VerificationsView({
     }
   };
 
-  const handleReject = async (providerId: string) => {
-    const reason = window.prompt(
-      'Enter rejection reason (shown to provider / audit log):',
-      'License documentation expired or unreadable'
-    );
-    if (!reason) return;
+  const handleRejectConfirm = async (values: Record<string, string>) => {
+    if (!rejectTarget) return;
     try {
-      await AdminApi.rejectProvider(providerId, reason);
-      showToast(`Provider ${providerId} rejected.`);
+      await AdminApi.rejectProvider(rejectTarget, values.reason || 'License documentation could not be verified');
+      showToast(`Provider ${rejectTarget} rejected.`);
+      setRejectTarget(null);
       await onRefresh();
     } catch (err: any) {
       showToast(`Reject failed: ${err.message}`);
@@ -84,7 +84,7 @@ export function VerificationsView({
                       <button className="btn btn-approve btn-sm" onClick={() => handleApprove(v.provider.id)}>
                         Approve
                       </button>
-                      <button className="btn btn-reject btn-sm" onClick={() => handleReject(v.provider.id)}>
+                      <button className="btn btn-reject btn-sm" onClick={() => setRejectTarget(v.provider.id)}>
                         Reject
                       </button>
                     </div>
@@ -95,6 +95,23 @@ export function VerificationsView({
           </table>
         </div>
       )}
+      <ActionModal
+        open={Boolean(rejectTarget)}
+        title="Reject Provider Verification"
+        description={`Provide a compliance rejection reason for provider ${rejectTarget}.`}
+        confirmLabel="Reject Provider"
+        confirmVariant="reject"
+        fields={[
+          {
+            key: 'reason',
+            label: 'Rejection Reason',
+            type: 'textarea',
+            defaultValue: 'License documentation expired or unreadable',
+          },
+        ]}
+        onCancel={() => setRejectTarget(null)}
+        onConfirm={handleRejectConfirm}
+      />
     </div>
   );
 }
@@ -398,7 +415,7 @@ export function ReviewsView({
                 <td style={{ maxWidth: 360 }}>
                   <div>{r.comment}</div>
                   {r.spamReason && (
-                    <div style={{ fontSize: '0.76rem', color: '#fca5a5', marginTop: 3 }}>Reason: {r.spamReason}</div>
+                    <div className="text-danger-note">Reason: {r.spamReason}</div>
                   )}
                 </td>
                 <td>

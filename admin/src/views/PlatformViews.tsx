@@ -286,7 +286,7 @@ export function SettingsView({
 
           <div className="toggle-row" style={{ borderColor: flags.maintenanceMode ? 'var(--danger)' : undefined }}>
             <div>
-              <strong style={{ color: flags.maintenanceMode ? '#fca5a5' : undefined }}>Platform Maintenance Mode</strong>
+              <strong style={{ color: flags.maintenanceMode ? 'var(--danger-text)' : undefined }}>Platform Maintenance Mode</strong>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Display maintenance banner and pause new bookings across mobile apps.</div>
             </div>
             <button type="button" className={`toggle-btn ${flags.maintenanceMode ? 'danger-on' : ''}`} onClick={() => toggleFlag('maintenanceMode')} />

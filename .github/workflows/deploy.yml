@@ -105,6 +105,19 @@ jobs:
             npm install --workspaces=false --no-audit --no-fund
             npm run build
 
+            # Sync built admin/dist to any Nginx webroot serving port 8088 (if different from $DEPLOY_DIR/admin/dist)
+            if [ -d "$DEPLOY_DIR/admin/dist" ]; then
+              NGINX_ROOT=$(grep -rn "8088" /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | cut -d: -f1 | sort -u | xargs -r grep -E "^\s*root\s+" 2>/dev/null | head -n 1 | awk '{print $2}' | tr -d ';' || true)
+              if [ -n "$NGINX_ROOT" ] && [ -d "$NGINX_ROOT" ] && [ "$(realpath "$NGINX_ROOT")" != "$(realpath "$DEPLOY_DIR/admin/dist")" ]; then
+                echo "Syncing admin/dist -> Nginx webroot $NGINX_ROOT..."
+                rm -rf "${NGINX_ROOT:?}"/*
+                cp -r "$DEPLOY_DIR/admin/dist/"* "$NGINX_ROOT/"
+              fi
+              if command -v nginx >/dev/null 2>&1; then
+                nginx -t >/dev/null 2>&1 && (systemctl reload nginx 2>/dev/null || nginx -s reload 2>/dev/null || true)
+              fi
+            fi
+
             cd "$DEPLOY_DIR"
             echo "Restarting backend service..."
             if command -v pm2 >/dev/null 2>&1 && pm2 describe radius-backend >/dev/null 2>&1; then

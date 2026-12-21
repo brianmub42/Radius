@@ -164,7 +164,7 @@ export function UsersView({
                     {u.status || 'ACTIVE'}
                   </span>
                   {u.suspendedReason && (
-                    <div style={{ fontSize: '0.74rem', color: '#fca5a5', marginTop: 2 }}>{u.suspendedReason}</div>
+                    <div className="text-danger-note">{u.suspendedReason}</div>
                   )}
                 </td>
                 <td>

@@ -299,7 +299,7 @@ export function App() {
           </div>
 
           {authError && (
-            <div style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5', padding: '0.75rem', borderRadius: 6, marginBottom: '1rem', fontSize: '0.84rem' }}>
+            <div style={{ background: 'var(--danger-bg)', color: 'var(--danger-text)', padding: '0.75rem', borderRadius: 6, marginBottom: '1rem', fontSize: '0.84rem', fontWeight: 500 }}>
               {authError}
             </div>
           )}
