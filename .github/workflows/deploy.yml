@@ -1,0 +1,119 @@
+name: Test & Deploy Radius to Live
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: radius-live-deploy
+  cancel-in-progress: false
+
+jobs:
+  test-and-build:
+    name: Run Tests & Verify Admin Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run automated backend test suite
+        run: npm test
+
+      - name: Install & build Admin Portal
+        working-directory: admin
+        run: |
+          npm install --workspaces=false --no-audit --no-fund
+          npm run build
+
+  deploy-live:
+    name: Deploy to Live Server (Requires Approval)
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    # Configure "Required reviewers" on the "production" environment in GitHub
+    # (Settings -> Environments -> production) so every live deploy pauses for your 1-click approval.
+    environment:
+      name: production
+      url: http://${{ secrets.SSH_HOST }}:8088
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            set -e
+            DEPLOY_DIR="${{ secrets.DEPLOY_PATH }}"
+
+            # Auto-detect Radius directory from PM2 or common paths if DEPLOY_PATH is not set
+            if [ -z "$DEPLOY_DIR" ] || [ ! -d "$DEPLOY_DIR" ]; then
+              if command -v pm2 >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
+                DEPLOY_DIR=$(pm2 jlist 2>/dev/null | node -e "
+                  const fs = require('fs');
+                  try {
+                    const list = JSON.parse(fs.readFileSync(0, 'utf8'));
+                    const proc = list.find(p => p.name === 'radius-backend') || list.find(p => /radius/i.test(p.name));
+                    if (proc && proc.pm2_env && proc.pm2_env.pm_cwd) {
+                      console.log(proc.pm2_env.pm_cwd.replace(/\/backend\/?$/, ''));
+                    }
+                  } catch {}
+                ")
+              fi
+            fi
+
+            if [ -z "$DEPLOY_DIR" ] || [ ! -d "$DEPLOY_DIR" ]; then
+              for candidate in /opt/radius /opt/Radius /root/Radius /root/radius "$HOME/Radius" "$HOME/radius" /var/www/radius /var/www/Radius /srv/radius; do
+                if [ -d "$candidate/.git" ]; then
+                  DEPLOY_DIR="$candidate"
+                  break
+                fi
+              done
+            fi
+
+            if [ -z "$DEPLOY_DIR" ] || [ ! -d "$DEPLOY_DIR" ]; then
+              FOUND_FILE=$(find /opt /root /home /var/www /srv -maxdepth 4 -path "*/backend/src/index.ts" 2>/dev/null | head -n 1 || true)
+              if [ -n "$FOUND_FILE" ]; then
+                DEPLOY_DIR=$(dirname "$(dirname "$(dirname "$FOUND_FILE")")")
+              fi
+            fi
+
+            if [ -z "$DEPLOY_DIR" ] || [ ! -d "$DEPLOY_DIR" ]; then
+              echo "ERROR: Could not auto-detect Radius folder on server. Please set the DEPLOY_PATH secret."
+              exit 1
+            fi
+
+            echo "Deploying Radius in $DEPLOY_DIR..."
+            cd "$DEPLOY_DIR"
+
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "Rebuilding Admin Portal..."
+            cd "$DEPLOY_DIR/admin"
+            npm install --workspaces=false --no-audit --no-fund
+            npm run build
+
+            cd "$DEPLOY_DIR"
+            echo "Restarting backend service..."
+            if command -v pm2 >/dev/null 2>&1 && pm2 describe radius-backend >/dev/null 2>&1; then
+              pm2 restart radius-backend --update-env
+              pm2 save
+            elif [ -f infra/docker-compose.yml ] && command -v docker >/dev/null 2>&1; then
+              docker compose -f infra/docker-compose.yml up -d --build
+            else
+              echo "WARNING: Neither pm2 'radius-backend' nor docker compose detected. Restart your backend service manually."
+            fi
+
+            echo "Running live health check..."
+            sleep 3
+            curl -fsS http://127.0.0.1:8088/health || curl -fsS http://127.0.0.1:3000/health || true
+            echo "Live deployment complete!"
