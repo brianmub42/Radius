@@ -231,5 +231,20 @@ export class BusinessService {
   public static getAccount(businessAccountId: string): BusinessAccount | undefined {
     return this.businessAccounts.get(businessAccountId);
   }
+
+  public static updateInvoiceStatus(
+    invoiceId: string,
+    status: 'DRAFT' | 'ISSUED' | 'PAID' | 'VOID',
+    adminId: string
+  ): ConsolidatedInvoice {
+    const invoice = this.consolidatedInvoices.get(invoiceId);
+    if (!invoice) {
+      throw new Error(`Invoice ${invoiceId} not found`);
+    }
+    invoice.status = status;
+    this.consolidatedInvoices.set(invoice.id, invoice);
+    db.logAudit('CONSOLIDATED_INVOICE_UPDATED', 'BUSINESS', invoice.id, adminId, { status });
+    return invoice;
+  }
 }
 

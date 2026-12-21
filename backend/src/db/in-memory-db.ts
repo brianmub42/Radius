@@ -1,6 +1,7 @@
 import type {
   AuditLog,
   Booking,
+  BroadcastAnnouncement,
   BusinessAccount,
   Category,
   ConsolidatedInvoice,
@@ -10,6 +11,7 @@ import type {
   LeadCreditTransaction,
   Message,
   Payment,
+  PlatformSettings,
   PromotedBillingRecord,
   PromotedListing,
   ProviderProfile,
@@ -55,6 +57,20 @@ export class InMemoryDatabase {
   public leadCreditTransactions: LeadCreditTransaction[] = [];
   public unlockedJobs: Map<string, Set<string>> = new Map();
   public smallAdverts: Map<string, SmallAdvert> = new Map();
+  public broadcasts: BroadcastAnnouncement[] = [];
+  public platformSettings: PlatformSettings = {
+    featureFlags: {
+      enableLeadCredits: true,
+      enablePromotedListings: true,
+      enableDamageProtection: true,
+      autoApproveUnlicensedPros: false,
+      maintenanceMode: false,
+    },
+    disputeSlaHours: 48,
+    autoConfirmHours: 72,
+    maxSponsoredSlots: 1,
+    updatedAt: new Date().toISOString(),
+  };
   public auditLogs: AuditLog[] = [];
   private mutationHook?: () => void;
 
@@ -93,6 +109,20 @@ export class InMemoryDatabase {
     this.leadCreditTransactions = [];
     this.unlockedJobs.clear();
     this.smallAdverts.clear();
+    this.broadcasts = [];
+    this.platformSettings = {
+      featureFlags: {
+        enableLeadCredits: true,
+        enablePromotedListings: true,
+        enableDamageProtection: true,
+        autoApproveUnlicensedPros: false,
+        maintenanceMode: false,
+      },
+      disputeSlaHours: 48,
+      autoConfirmHours: 72,
+      maxSponsoredSlots: 1,
+      updatedAt: new Date().toISOString(),
+    };
     this.auditLogs = [];
     this.seed();
   }
@@ -117,7 +147,13 @@ export class InMemoryDatabase {
       | 'PROMOTION'
       | 'BUSINESS'
       | 'INSURANCE'
-      | 'LEAD_CREDIT',
+      | 'LEAD_CREDIT'
+      | 'CATEGORY'
+      | 'CITY'
+      | 'ADVERT'
+      | 'REVIEW'
+      | 'SYSTEM'
+      | 'BROADCAST',
     entityId: string,
     actorId: string,
     payload: Record<string, any>
@@ -156,6 +192,13 @@ export class InMemoryDatabase {
     const normalizedQuery = params.query?.trim().toLowerCase() || '';
 
     for (const provider of this.providerProfiles.values()) {
+      if (provider.isSuspended) {
+        continue;
+      }
+      const ownerUser = this.users.get(provider.userId);
+      if (ownerUser?.status === 'SUSPENDED') {
+        continue;
+      }
       if (params.verifiedOnly !== false && provider.verificationStatus !== 'VERIFIED') {
         continue;
       }

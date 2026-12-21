@@ -93,6 +93,10 @@ export class AuthService {
       db.users.set(user.id, user);
     }
 
+    if (user.status === 'SUSPENDED') {
+      throw new Error(`Account suspended${user.suspendedReason ? `: ${user.suspendedReason}` : ''}`);
+    }
+
     const accessToken = this.signToken(
       { sub: user.id, role: user.role, email: user.email, phone: user.phone },
       this.ACCESS_TOKEN_EXPIRY_SEC,
@@ -225,6 +229,10 @@ export class AuthService {
 
     if (this.hash(params.password) !== found.passwordHash) {
       throw new Error('Invalid email or password');
+    }
+
+    if (found.status === 'SUSPENDED') {
+      throw new Error(`Account suspended${found.suspendedReason ? `: ${found.suspendedReason}` : ''}`);
     }
 
     const accessToken = this.signToken(

@@ -137,4 +137,45 @@ export class LeadCreditsService {
 
     return transaction;
   }
+
+  public static adjustCredits(
+    providerId: string,
+    deltaCredits: number,
+    reason: string,
+    adminId: string
+  ): LeadCreditTransaction {
+    const provider = db.providerProfiles.get(providerId);
+    if (!provider) {
+      throw new Error(`Provider ${providerId} not found`);
+    }
+    const currentBalance = provider.leadCreditsBalance || 0;
+    const newBalance = Math.max(0, currentBalance + deltaCredits);
+    provider.leadCreditsBalance = newBalance;
+    db.providerProfiles.set(provider.id, provider);
+
+    const transaction: LeadCreditTransaction = {
+      id: `lctx-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      providerId,
+      type: deltaCredits >= 0 ? 'REFUND' : 'SPEND',
+      credits: deltaCredits,
+      balanceAfter: newBalance,
+      createdAt: new Date().toISOString(),
+    };
+    this.transactions.push(transaction);
+
+    db.logAudit('LEAD_CREDITS_ADJUSTED', 'LEAD_CREDIT', transaction.id, adminId, {
+      providerId,
+      deltaCredits,
+      reason,
+      newBalance,
+    });
+
+    return transaction;
+  }
+
+  public static getTransactions(): LeadCreditTransaction[] {
+    return [...this.transactions].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
 }

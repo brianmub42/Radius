@@ -1,5 +1,7 @@
 export type UserRole = 'REQUESTER' | 'PROVIDER' | 'ADMIN';
 
+export type UserStatus = 'ACTIVE' | 'SUSPENDED';
+
 export type AvailabilityStatus = 'AVAILABLE_NOW' | 'BUSY' | 'OFFLINE';
 
 export type VerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
@@ -73,9 +75,13 @@ export interface LicenseDocument {
 export interface User {
   id: string;
   role: UserRole;
+  status?: UserStatus;
+  suspendedReason?: string;
+  suspendedAt?: string;
   name: string;
   phone: string;
   email: string;
+  passwordHash?: string;
   locale: string;
   citySlug?: string;
   expoPushToken?: string;
@@ -92,10 +98,13 @@ export interface ProviderProfile {
   bio: string;
   categories: string[];
   serviceRadiusKm: number;
-  citySlug: string; // Associated city pool
+  citySlug?: string; // Associated city pool
   workingHours: WorkingHours;
   licenses: LicenseDocument[];
   verificationStatus: VerificationStatus;
+  rejectionReason?: string;
+  isSuspended?: boolean;
+  suspensionReason?: string;
   ratingAvg: number;
   ratingCount: number;
   location: GeoPoint;
@@ -110,6 +119,8 @@ export interface ProviderProfile {
   responseTimeMinutes?: number;
   hourlyRateCents?: number;
   availabilityUpdatedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
   user?: Partial<User>;
 }
 
@@ -274,10 +285,45 @@ export interface AuditLog {
     | 'PROMOTION'
     | 'BUSINESS'
     | 'INSURANCE'
-    | 'LEAD_CREDIT';
+    | 'LEAD_CREDIT'
+    | 'CATEGORY'
+    | 'CITY'
+    | 'ADVERT'
+    | 'REVIEW'
+    | 'SYSTEM'
+    | 'BROADCAST';
   entityId: string;
   actorId: string;
   payload: Record<string, any>;
+  createdAt: string;
+}
+
+export interface PlatformFeatureFlags {
+  enableLeadCredits: boolean;
+  enablePromotedListings: boolean;
+  enableDamageProtection: boolean;
+  autoApproveUnlicensedPros: boolean;
+  maintenanceMode: boolean;
+}
+
+export interface PlatformSettings {
+  featureFlags: PlatformFeatureFlags;
+  disputeSlaHours: number;
+  autoConfirmHours: number;
+  maxSponsoredSlots: number;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface BroadcastAnnouncement {
+  id: string;
+  title: string;
+  message: string;
+  audience: 'ALL' | 'REQUESTERS' | 'PROVIDERS' | 'CITY';
+  citySlug?: string;
+  priority: 'normal' | 'high';
+  recipientCount: number;
+  sentBy: string;
   createdAt: string;
 }
 

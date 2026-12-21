@@ -30,18 +30,46 @@ Authentication uses passwordless OTP (Phone or Email). In test/staging mode, the
 
 ## 2. Admin Dashboard Overview
 
-Open **`http://212.90.121.97:8088`** to access the operations portal. The top KPI bar displays live Gross Market Volume (GMV), Net Platform Take, Active Metros, and Open Disputes.
+Open **`http://212.90.121.97:8088`** to access the operations portal (supports both **OTP** and **Email & Password** login). The portal is organized into 5 administrative domains in the left sidebar:
 
-| Tab | Purpose |
+### Overview & Finance
+| Menu | Purpose |
 | :--- | :--- |
-| **📊 Financial Reconciliation & Funnel** | Verifies cent-to-cent ledger balance (GMV, fees, commissions, city tax, insurance, ad spend) and conversion funnel (Requests → Matches → Bookings → Completions → Repeats). |
-| **🌍 Multi-City Pools** | Lists active metropolitan markets (`san-francisco`, `austin`, `toronto`, `london`, `miami`), currencies, tax rates, service radii, and active pro counts. |
-| **📢 Promoted Listings** | Monitors sponsored CPC ad campaigns, daily budgets, click spend, and budget-exhaustion status. |
-| **🏢 Business Accounts** | Tracks corporate/property management accounts, team sizes, recurring maintenance templates, and consolidated monthly invoices. |
-| **🛡️ Insurance Claims** | Queue for **Radius Shield** ($10,000 max coverage) property damage claims with requested vs. approved payout amounts. |
-| **✅ Pro Verifications** | Compliance queue for pending providers. Review signed license links and click **Approve** or **Reject**. |
-| **⚖️ Disputes & SLA** | Active customer disputes with a **48-hour SLA countdown**, structured reason tags, photo evidence, and **Release** (pay pro) / **Refund** (refund customer) actions. |
-| **💳 Stripe Subscriptions** | Tracks active **Radius Plus** (requester) and **Pro Plus** (provider) memberships and monthly recurring revenue (MRR). |
+| **Executive Dashboard** | Executive KPIs, Action Center alerts (SLA breaches, pending pros, claims, flagged reviews), Conversion Funnel, and Geographic Supply Liquidity. |
+| **Financials & Ledger** | Cent-to-cent ledger reconciliation and full **Payments & Escrow Ledger** with status filters (`HELD`, `RELEASED`, `DISPUTED`, `REFUNDED`) and CSV export. |
+
+### Marketplace Operations
+| Menu | Purpose |
+| :--- | :--- |
+| **Users & Customers** | Search/filter all users, create new users or admins, change user roles, and suspend/reactivate accounts (blocks login & search). |
+| **Providers Directory** | Manage all providers (`VERIFIED`, `PENDING`, `REJECTED`, `SUSPENDED`), toggle **Featured** placement, verify, or suspend/reinstate. |
+| **Jobs & Bookings** | Live operations desk across all booking states with administrative overrides (**Release Payout**, **Force Cancel**). |
+| **Service Categories** | Full CRUD for marketplace service categories, toggling **License Required** and **Urgent Dispatch Eligible** flags live. |
+
+### Trust, Safety & Compliance
+| Menu | Purpose |
+| :--- | :--- |
+| **Pro Verifications** | Compliance queue for pending providers. Inspect signed license links and **Approve** or **Reject** with a custom reason. |
+| **Disputes & 48h SLA** | Active disputes with 48-hour SLA countdown, evidence links, and **Release Payout** / **Refund Customer** with custom resolution notes. |
+| **Insurance Claims** | Queue for **Radius Shield** ($10,000 max coverage) claims supporting partial or full payout approval and adjuster notes. |
+| **Reviews Moderation** | Inspect all reviews, flag/unflag anti-collusion spam, delete abusive reviews, and manually trigger **Anti-Spam Rating Aggregation**. |
+
+### Growth & Monetization
+| Menu | Purpose |
+| :--- | :--- |
+| **Promoted Listings** | Control sponsored CPC ad campaigns: **Pause / Resume** and **Reset Daily Spend**. |
+| **Local Adverts** | Publish official local promo banners, toggle active/paused, or delete inappropriate adverts. |
+| **Subscriptions & MRR** | Full subscriber roster, MRR metrics, and manual plan **Grant / Upgrade / Cancel / Reactivate** controls. |
+| **Business Accounts** | Corporate/property management accounts, team sizes, recurring templates, **Generate Invoice**, and **Mark Paid / Void**. |
+| **Lead Credits** | Provider credit balances, transaction ledger, and manual **Grant / Deduct** credit adjustments. |
+
+### Platform & System
+| Menu | Purpose |
+| :--- | :--- |
+| **Multi-City Markets** | Launch new metros zero-code, edit city tax rates and service radii, or remove markets. |
+| **Pricing & Feature Flags** | Live editor for booking fees, commissions, urgent surcharges, SLA windows, and feature flags (including **Maintenance Mode**). |
+| **Broadcasts & Alerts** | Send targeted push & WebSocket announcements (All Users, Providers, Customers, or Specific City) with delivery history. |
+| **Audit Logs & Health** | Searchable, filterable immutable audit trail with CSV export, live WebSocket/storage diagnostics, and **Clear Geo Cache**. |
 
 ---
 

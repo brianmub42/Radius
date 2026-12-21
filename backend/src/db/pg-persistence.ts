@@ -23,6 +23,9 @@ interface SerializedState {
   consolidatedInvoices: Array<[string, any]>;
   insuranceClaims: Array<[string, any]>;
   smallAdverts?: Array<[string, any]>;
+  broadcasts?: any[];
+  platformSettings?: any;
+  categories?: Array<[string, any]>;
   cities: any[];
 }
 
@@ -105,6 +108,9 @@ export class PostgresPersistence {
       consolidatedInvoices: Array.from(BusinessService.consolidatedInvoices.entries()),
       insuranceClaims: Array.from(InsuranceService.claims.entries()),
       smallAdverts: Array.from(db.smallAdverts.entries()),
+      broadcasts: db.broadcasts,
+      platformSettings: db.platformSettings,
+      categories: Array.from(db.categories.entries()),
       cities: CityService.getAllCities(),
     };
   }
@@ -143,6 +149,13 @@ export class PostgresPersistence {
     BusinessService.consolidatedInvoices = new Map(s.consolidatedInvoices || []);
     InsuranceService.claims = new Map(s.insuranceClaims || []);
     db.smallAdverts = new Map(s.smallAdverts || []);
+    db.broadcasts = s.broadcasts || [];
+    if (s.platformSettings) {
+      db.platformSettings = s.platformSettings;
+    }
+    if (Array.isArray(s.categories) && s.categories.length > 0) {
+      db.categories = new Map(s.categories);
+    }
 
     if (Array.isArray(s.cities)) {
       for (const city of s.cities) {

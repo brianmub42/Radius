@@ -656,4 +656,50 @@ export function seedDemoData(): void {
     },
   ];
   for (const ad of adverts) db.smallAdverts.set(ad.id, ad);
+
+  // 10. Sample Reviews (including 1 flagged spam review for Trust & Safety moderation)
+  const reviews = [
+    {
+      id: 'rev-01',
+      bookingId: 'bkg-01',
+      reviewerId: 'usr-cust-01',
+      targetUserId: 'usr-pro-01',
+      rating: 5,
+      comment: 'Dave installed our Level 2 EV charger cleanly and passed inspection on the first try.',
+      isFlaggedSpam: false,
+      createdAt: iso(-76),
+    },
+    {
+      id: 'rev-02',
+      bookingId: 'bkg-02',
+      reviewerId: 'usr-biz-owner',
+      targetUserId: 'usr-pro-02',
+      rating: 5,
+      comment: 'Fast commercial manifold swap with minimal building water downtime.',
+      isFlaggedSpam: false,
+      createdAt: iso(-58),
+    },
+    {
+      id: 'rev-03',
+      bookingId: 'bkg-03',
+      reviewerId: 'usr-cust-01',
+      targetUserId: 'usr-pro-03',
+      rating: 2,
+      comment: 'Quick arrival but left noticeable scratches on our entry door trim.',
+      isFlaggedSpam: false,
+      createdAt: iso(-18),
+    },
+    {
+      id: 'rev-04',
+      bookingId: 'bkg-01',
+      reviewerId: 'usr-pro-02',
+      targetUserId: 'usr-pro-01',
+      rating: 5,
+      comment: 'BEST ELECTRICIAN CALL 555-0199 DIRECTLY FOR CASH DISCOUNT!!!',
+      isFlaggedSpam: true,
+      spamReason: 'Suspected off-platform solicitation / collusive pair',
+      createdAt: iso(-10),
+    },
+  ];
+  for (const r of reviews) db.reviews.set(r.id, r);
 }

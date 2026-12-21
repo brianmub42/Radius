@@ -1224,6 +1224,326 @@ export class RadiusApp {
         });
       }
 
+      if (pathname === '/api/v1/admin/subscriptions/assign' && method === 'POST') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const body = await this.parseJsonBody(req);
+        const sub = AdminService.assignSubscription(body.userId, body.plan, body.status || 'ACTIVE', userPayload.sub);
+        return this.sendJson(res, 200, { subscription: sub }, true);
+      }
+
+      // --- ADMIN: USERS DIRECTORY ---
+      if (pathname === '/api/v1/admin/users' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, { users: AdminService.listUsers() });
+      }
+
+      if (pathname === '/api/v1/admin/users' && method === 'POST') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const body = await this.parseJsonBody(req);
+        const user = AdminService.createUser(userPayload.sub, body);
+        return this.sendJson(res, 201, { user }, true);
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/users\/[^/]+$/) && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const userId = pathname.split('/')[5];
+        const body = await this.parseJsonBody(req);
+        const user = AdminService.updateUser(userId, userPayload.sub, body);
+        return this.sendJson(res, 200, { user }, true);
+      }
+
+      // --- ADMIN: PROVIDERS DIRECTORY ---
+      if (pathname === '/api/v1/admin/providers' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, { providers: AdminService.listAllProviders() });
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/providers\/[^/]+$/) && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const providerId = pathname.split('/')[5];
+        const body = await this.parseJsonBody(req);
+        const provider = AdminService.updateProvider(providerId, userPayload.sub, body);
+        return this.sendJson(res, 200, { provider }, true);
+      }
+
+      // --- ADMIN: BOOKINGS & ESCROW PAYMENTS ---
+      if (pathname === '/api/v1/admin/bookings' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, { bookings: AdminService.listAllBookings() });
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/bookings\/[^/]+\/transition$/) && method === 'POST') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const bookingId = pathname.split('/')[5];
+        const body = await this.parseJsonBody(req);
+        const updated = this.bookingService.transitionBooking(bookingId, body.targetStatus, {
+          actorId: userPayload.sub,
+          actorRole: 'ADMIN',
+          reason: body.reason || 'Administrative override',
+        });
+        return this.sendJson(res, 200, { booking: updated }, true);
+      }
+
+      if (pathname === '/api/v1/admin/payments' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, { payments: AdminService.listAllPayments() });
+      }
+
+      // --- ADMIN: SERVICE CATEGORIES CRUD ---
+      if (pathname === '/api/v1/admin/categories' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, { categories: AdminService.listCategories() });
+      }
+
+      if (pathname === '/api/v1/admin/categories' && method === 'POST') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const body = await this.parseJsonBody(req);
+        const category = AdminService.createCategory(userPayload.sub, body);
+        return this.sendJson(res, 201, { category }, true);
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/categories\/[^/]+$/) && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const slug = decodeURIComponent(pathname.split('/')[5]);
+        const body = await this.parseJsonBody(req);
+        const category = AdminService.updateCategory(slug, userPayload.sub, body);
+        return this.sendJson(res, 200, { category }, true);
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/categories\/[^/]+$/) && method === 'DELETE') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const slug = decodeURIComponent(pathname.split('/')[5]);
+        AdminService.deleteCategory(slug, userPayload.sub);
+        return this.sendJson(res, 200, { deleted: true }, true);
+      }
+
+      // --- ADMIN: CITIES UPDATE & DELETE ---
+      if (pathname.match(/^\/api\/v1\/admin\/cities\/[^/]+$/) && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const slug = decodeURIComponent(pathname.split('/')[5]);
+        const body = await this.parseJsonBody(req);
+        const city = CityService.updateCity(slug, body);
+        db.logAudit('CITY_UPDATED', 'CITY', slug, userPayload.sub, body);
+        return this.sendJson(res, 200, { city }, true);
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/cities\/[^/]+$/) && method === 'DELETE') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const slug = decodeURIComponent(pathname.split('/')[5]);
+        CityService.deleteCity(slug);
+        db.logAudit('CITY_DELETED', 'CITY', slug, userPayload.sub, {});
+        return this.sendJson(res, 200, { deleted: true }, true);
+      }
+
+      // --- ADMIN: PROMOTIONS CONTROL ---
+      if (pathname.match(/^\/api\/v1\/admin\/promotions\/[^/]+$/) && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const campaignId = pathname.split('/')[5];
+        const body = await this.parseJsonBody(req);
+        const campaign = PromotionsService.updateCampaign(campaignId, body, userPayload.sub);
+        return this.sendJson(res, 200, { campaign }, true);
+      }
+
+      // --- ADMIN: SMALL ADVERTS MODERATION ---
+      if (pathname === '/api/v1/admin/adverts' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, { adverts: AdminService.listAdverts() });
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/adverts\/[^/]+$/) && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const advertId = pathname.split('/')[5];
+        const body = await this.parseJsonBody(req);
+        const advert = AdminService.toggleAdvert(advertId, Boolean(body.active), userPayload.sub);
+        return this.sendJson(res, 200, { advert }, true);
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/adverts\/[^/]+$/) && method === 'DELETE') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const advertId = pathname.split('/')[5];
+        AdminService.deleteAdvert(advertId, userPayload.sub);
+        return this.sendJson(res, 200, { deleted: true }, true);
+      }
+
+      // --- ADMIN: REVIEWS MODERATION ---
+      if (pathname === '/api/v1/admin/reviews' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, { reviews: AdminService.listReviews() });
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/reviews\/[^/]+\/moderate$/) && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const reviewId = pathname.split('/')[5];
+        const body = await this.parseJsonBody(req);
+        const review = AdminService.moderateReview(reviewId, userPayload.sub, {
+          isFlaggedSpam: Boolean(body.isFlaggedSpam),
+          spamReason: body.spamReason,
+        });
+        return this.sendJson(res, 200, { review }, true);
+      }
+
+      if (pathname.match(/^\/api\/v1\/admin\/reviews\/[^/]+$/) && method === 'DELETE') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const reviewId = pathname.split('/')[5];
+        AdminService.deleteReview(reviewId, userPayload.sub);
+        return this.sendJson(res, 200, { deleted: true }, true);
+      }
+
+      // --- ADMIN: BUSINESS INVOICE STATUS ---
+      if (pathname.match(/^\/api\/v1\/admin\/business\/invoices\/[^/]+$/) && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const invoiceId = pathname.split('/')[6];
+        const body = await this.parseJsonBody(req);
+        const invoice = BusinessService.updateInvoiceStatus(invoiceId, body.status, userPayload.sub);
+        return this.sendJson(res, 200, { invoice }, true);
+      }
+
+      // --- ADMIN: LEAD CREDITS ---
+      if (pathname === '/api/v1/admin/credits' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const balances = Array.from(db.providerProfiles.values()).map((p) => ({
+          providerId: p.id,
+          providerName: db.users.get(p.userId)?.name || p.userId,
+          balance: p.leadCreditsBalance || 0,
+          verificationStatus: p.verificationStatus,
+        }));
+        return this.sendJson(res, 200, {
+          enabled: LeadCreditsService.isEnabled(),
+          packages: LeadCreditsService.PACKAGES,
+          balances,
+          transactions: LeadCreditsService.getTransactions(),
+        });
+      }
+
+      if (pathname === '/api/v1/admin/credits/adjust' && method === 'POST') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const body = await this.parseJsonBody(req);
+        const tx = LeadCreditsService.adjustCredits(
+          body.providerId,
+          parseInt(body.deltaCredits, 10) || 0,
+          body.reason || 'Admin adjustment',
+          userPayload.sub
+        );
+        return this.sendJson(res, 200, { transaction: tx }, true);
+      }
+
+      // --- ADMIN: PLATFORM SETTINGS & PRICING ---
+      if (pathname === '/api/v1/admin/settings' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, {
+          settings: AdminService.getPlatformSettings(),
+          pricing: this.pricingService.getConfig(),
+        });
+      }
+
+      if (pathname === '/api/v1/admin/settings' && method === 'PUT') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const body = await this.parseJsonBody(req);
+        if (body.pricing) {
+          this.pricingService.updateConfig(body.pricing);
+          db.logAudit('PRICING_CONFIG_UPDATED', 'SYSTEM', 'pricing-config', userPayload.sub, body.pricing);
+        }
+        const settings = body.settings
+          ? AdminService.updatePlatformSettings(userPayload.sub, body.settings)
+          : AdminService.getPlatformSettings();
+
+        return this.sendJson(res, 200, {
+          settings,
+          pricing: this.pricingService.getConfig(),
+        }, true);
+      }
+
+      // --- ADMIN: BROADCASTS ---
+      if (pathname === '/api/v1/admin/broadcasts' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        return this.sendJson(res, 200, { broadcasts: AdminService.listBroadcasts() });
+      }
+
+      if (pathname === '/api/v1/admin/broadcasts' && method === 'POST') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const body = await this.parseJsonBody(req);
+        const broadcast = AdminService.sendBroadcast(userPayload.sub, body);
+        return this.sendJson(res, 201, { broadcast }, true);
+      }
+
+      // --- ADMIN: AUDIT LOGS & SYSTEM MAINTENANCE ---
+      if (pathname === '/api/v1/admin/audit-logs' && method === 'GET') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        const entityType = parsedUrl.searchParams.get('entityType') || undefined;
+        const search = parsedUrl.searchParams.get('search') || undefined;
+        const limit = parsedUrl.searchParams.get('limit') ? parseInt(parsedUrl.searchParams.get('limit')!, 10) : 200;
+        return this.sendJson(res, 200, { logs: AdminService.listAuditLogs({ entityType, search, limit }) });
+      }
+
+      if (pathname === '/api/v1/admin/cache/clear' && method === 'POST') {
+        const userPayload = this.authenticate(req);
+        if (!userPayload || userPayload.role !== 'ADMIN') return this.sendJson(res, 403, { error: 'Admin only' });
+
+        geoCache.clear();
+        db.logAudit('GEO_CACHE_CLEARED', 'SYSTEM', 'geo-cache', userPayload.sub, {});
+        return this.sendJson(res, 200, { cleared: true });
+      }
+
       return this.sendJson(res, 404, { error: 'Endpoint not found', path: pathname });
     } catch (err: any) {
       console.error('Unhandled request error:', err);

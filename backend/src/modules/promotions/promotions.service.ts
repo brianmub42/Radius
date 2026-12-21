@@ -165,5 +165,39 @@ export class PromotionsService {
   public static getCampaign(campaignId: string): PromotedListing | undefined {
     return this.campaigns.get(campaignId);
   }
+
+  public static updateCampaign(
+    campaignId: string,
+    patch: {
+      status?: 'ACTIVE' | 'PAUSED' | 'BUDGET_EXHAUSTED';
+      bidCpcCents?: number;
+      dailyBudgetCents?: number;
+      resetDailySpend?: boolean;
+    },
+    adminId: string
+  ): PromotedListing {
+    const campaign = this.campaigns.get(campaignId);
+    if (!campaign) {
+      throw new Error(`Campaign ${campaignId} not found`);
+    }
+    if (typeof patch.bidCpcCents === 'number' && patch.bidCpcCents > 0) {
+      campaign.bidCpcCents = Math.round(patch.bidCpcCents);
+    }
+    if (typeof patch.dailyBudgetCents === 'number' && patch.dailyBudgetCents > 0) {
+      campaign.dailyBudgetCents = Math.round(patch.dailyBudgetCents);
+    }
+    if (patch.resetDailySpend) {
+      campaign.spentTodayCents = 0;
+      if (campaign.status === 'BUDGET_EXHAUSTED') {
+        campaign.status = 'ACTIVE';
+      }
+    }
+    if (patch.status) {
+      campaign.status = patch.status;
+    }
+    this.campaigns.set(campaign.id, campaign);
+    db.logAudit('PROMOTION_UPDATED', 'PROMOTION', campaign.id, adminId, patch);
+    return campaign;
+  }
 }
 

@@ -21,6 +21,28 @@ export class CityService {
     return config;
   }
 
+  public static updateCity(slug: string, patch: Partial<CityConfig>): CityConfig {
+    const existing = this.dynamicCities.get(slug);
+    if (!existing) {
+      throw new Error(`City "${slug}" not found`);
+    }
+    const updated: CityConfig = {
+      ...existing,
+      ...patch,
+      slug: existing.slug,
+      id: existing.id,
+    };
+    this.dynamicCities.set(slug, updated);
+    return updated;
+  }
+
+  public static deleteCity(slug: string): boolean {
+    if (!this.dynamicCities.has(slug)) {
+      throw new Error(`City "${slug}" not found`);
+    }
+    return this.dynamicCities.delete(slug);
+  }
+
   public static getCity(slug: string): CityConfig | undefined {
     return this.dynamicCities.get(slug);
   }
